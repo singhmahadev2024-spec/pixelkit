@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#FCF7EC">
+<title>PixelKit: Offline Image Toolkit</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="fonts/theme-fonts.css">
+<link rel="stylesheet" href="theme.css">
+<script>try{var t=localStorage.getItem("pk-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<header>
+  <button id="menu" aria-label="Tools">☰</button>
+  <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m14.31 8 5.74 9.94M9.69 8h11.48M7.38 12l5.74-9.94M9.69 16 3.95 6.06M14.31 16H2.83M16.62 12l-5.74 9.94"/></svg>PixelKit</h1>
+  <div class="tabs"><button class="tab on" data-sec="img">Image tools</button><button class="tab" data-sec="pdf">PDF tools</button><button class="tab" data-sec="more">Quick tools</button><button class="tab" data-sec="suite">PDF suite</button></div>
+  <span class="grow"></span>
+  <span id="net" class="pill">Online</span>
+  <button id="install" type="button" hidden>Install app</button>
+  <button id="theme" type="button" aria-label="Toggle light or dark theme" title="Light / dark"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg></button>
+</header>
+<div class="layout">
+  <aside id="sidebar"><input id="search" type="search" placeholder="Search tools" aria-label="Search tools"><nav id="nav"></nav></aside>
+  <main>
+    <section id="catalog" class="catalog" hidden></section>
+    <div id="toolview">
+    <button id="back" type="button" class="linkbtn backlink" hidden>← All quick tools</button>
+    <h2 id="tool-title"></h2>
+    <p id="tool-desc" class="muted"></p>
+
+    <div id="drop" class="drop" tabindex="0">
+      <div id="drop-label" class="drop-label">Select Or Drag &amp; Drop Images Here</div>
+      <button id="pick" type="button" class="teal">Select Images</button>
+      <div class="or">or <button id="paste" type="button" class="linkbtn">Paste from clipboard</button></div>
+      <div id="files" class="files"></div>
+    </div>
+    <input id="picker" type="file" accept="image/*,.heic,.heif,.avif,.jfif" multiple hidden>
+
+    <section id="crop-wrap" hidden>
+      <canvas id="crop"></canvas>
+      <div class="muted" id="crop-info"></div>
+    </section>
+
+    <div id="ctrl"><section id="options" class="options"></section>
+
+    <div class="actions">
+      <button id="run" class="primary" disabled>Process</button>
+      <button id="clear" class="linkbtn">Clear files</button>
+    </div></div>
+    <div id="morebox"></div>
+    <div class="progress"><div id="bar"></div></div>
+    <p class="noteline"><b>Note:-</b> <span id="note-text"></span></p>
+
+    <div id="res-head" class="res-head" hidden>
+      <span id="res-sum"></span>
+      <button id="zip" class="ghost" hidden>Download all (ZIP)</button>
+    </div>
+    <section id="results" class="results"></section>
+    </div>
+  </main>
+</div>
+<div id="toast" class="toast" role="status"></div>
+<script src="lib.js"></script>
+<script src="app.js"></script>
+<script src="crypto.js"></script>
+<script src="pdftools.js"></script>
+<script src="converters.js"></script>
+<script src="editor.js"></script>
+<script src="quick.js"></script>
+<script src="pdfplus.js"></script>
+<script src="suite.js"></script>
+</body>
+</html>
