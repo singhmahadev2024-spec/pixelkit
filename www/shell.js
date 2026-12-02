@@ -16,12 +16,14 @@
     const old = btn && btn.textContent; if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
     let res; try { res = await P.save(r.blob, r.name, { tool: HS() && S.tool && S.tool.id }); } catch (e) { res = { ok: false, error: e.message }; }
     if (btn) { btn.disabled = false; btn.textContent = old; }
-    if (window.PK) PK.download(HS() && S.tool && S.tool.id);
+    if (res.ok && window.PK) PK.download(HS() && S.tool && S.tool.id);
     if (res.ok) { r.savedAt = res.where; say('Saved to ' + res.where); updateSaved(r, res); } else if (!res.canceled) say('Could not save' + (res.error ? ': ' + res.error : ''));
     return res;
   }
   function updateSaved(r, res) { if (r.card) { let n = r.card.querySelector('.saved'); if (!n) { n = h('small', { class: 'saved' }); r.card.querySelector('.meta').append(n); } n.replaceChildren('Saved to ' + res.where + ' ', res.path && P.caps.reveal ? h('button', { class: 'linkbtn', type: 'button', onclick: () => P.reveal(res.path) }, 'Show in folder') : ''); } }
-  async function saveAll() { const items = (HS() ? S.results : []).filter(r => r.blob); let ok = 0, where = ''; for (const r of items) { const x = await saveOne(r); if (x.ok) { ok++; where = x.where; } else if (x.canceled) break; } if (ok > 1) say(ok + ' files saved'); }
+  let saving = false;
+  async function saveAll() { if (saving) return; saving = true; try { await saveEach(); } finally { saving = false; } }
+  async function saveEach() { const items = (HS() ? S.results : []).filter(r => r.blob); let ok = 0, where = ''; for (const r of items) { const x = await saveOne(r); if (x.ok) { ok++; where = x.where; } else if (x.canceled) break; } if (ok > 1) say(ok + ' files saved'); }
   window.PKUI = { preview: r => Preview.open(r.blob, r.name, { onSave: () => saveOne(r) }), save: saveOne, saveAll, settings: openSettings, history: openHistory };
 
   /* ---------- settings ---------- */
@@ -58,7 +60,7 @@
   const sb = h('footer', { id: 'statusbar' }, h('span', { class: 'sb-brand' }, 'PixelKit'), h('span', { class: 'sb-sp' }), h('button', { id: 'sb-save', class: 'linkbtn', type: 'button', onclick: openSettings }), h('span', { class: 'sb-v' }, 'v' + P.version()));
   document.body.append(sb);
   const refresh = () => { const t = 'Saves to: ' + P.saveLabel(); $$('#sb-save').textContent = t; const c = $$('#save-chip'); if (c) c.textContent = t + ' · Change'; };
-  refresh();
+  (P.ready || Promise.resolve()).then(refresh);
 
   const resHead = $$('#res-head');
   if (resHead) { resHead.append(h('button', { id: 'save-chip', class: 'linkbtn', type: 'button', onclick: openSettings }), h('button', { id: 'saveall', class: 'ghost', type: 'button', hidden: '', onclick: saveAll }, 'Save all')); refresh(); }

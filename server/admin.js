@@ -4,6 +4,9 @@ const router = express.Router();
 const COOKIE = 'pk_admin', TTL = 12 * 3600e3;
 const ipOf = req => req.ip || '';
 const loginFails = S.limiter(6, 15 * 60e3);
+/* a short fingerprint of the current password: changing the password invalidates every older session */
+const pv = a => S.sha(a.hash).slice(0, 12);
+const DUMMY = S.hashPassword('not-a-real-password');   // so a wrong user name costs the same time as a wrong password
 
 /* admin account: created on first start (from ADMIN_PASSWORD, or a random password printed once) */
 function ensureAdmin() {
@@ -18,17 +21,17 @@ const audit = (req, action, detail = '') => D.run('INSERT INTO audit(ts,actor,ac
 
 router.use('/admin/api', (req, res, next) => {
   res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
-  if (req.method !== 'GET' && req.method !== 'HEAD' && !/^application\/json/.test(req.get('content-type') || '') && !req.path.startsWith('/upload')) return res.status(415).json({ error: 'JSON only' });
+  if (req.method !== 'GET' && req.method !== 'HEAD' && !/^application\/json/.test(req.get('content-type') || '') && req.path !== '/upload') return res.status(415).json({ error: 'JSON only' });
   next();
 }, express.json({ limit: '100kb' }));
 
 router.post('/admin/api/login', (req, res) => {
   const key = ipOf(req); const a = D.getSetting('admin'), b = req.body || {};
   if (!loginFails(key)) return res.status(429).json({ error: 'Too many attempts. Wait 15 minutes.' });
-  const ok = a && String(b.user || '') === a.user && S.verifyPassword(String(b.password || ''), a.salt, a.hash);
+  const userOk = !!a && String(b.user || '') === a.user, pwOk = S.verifyPassword(String(b.password || ''), userOk ? a.salt : DUMMY.salt, userOk ? a.hash : DUMMY.hash), ok = userOk && pwOk;
   if (!ok) { req.admin = { u: String(b.user || '?').slice(0, 30) }; audit(req, 'login_failed'); return res.status(401).json({ error: 'Wrong user or password.' }); }
   req.admin = { u: a.user }; audit(req, 'login');
-  const tok = S.sign({ u: a.user }, TTL);
+  const tok = S.sign({ u: a.user, pv: pv(a) }, TTL);
   res.set('Set-Cookie', `${COOKIE}=${encodeURIComponent(tok)}; Path=/admin; HttpOnly; SameSite=Strict; Max-Age=${TTL / 1000}${req.secure ? '; Secure' : ''}`);
   res.json({ ok: true, user: a.user });
 });
@@ -36,7 +39,8 @@ router.post('/admin/api/logout', (req, res) => { res.set('Set-Cookie', `${COOKIE
 
 const auth = (req, res, next) => {
   const o = S.verify(S.parseCookies(req.get('cookie'))[COOKIE]);
-  if (!o) return res.status(401).json({ error: 'Login required' });
+  const cur = D.getSetting('admin');
+  if (!o || !cur || o.pv !== pv(cur)) return res.status(401).json({ error: 'Login required' });
   req.admin = o; next();
 };
 router.use('/admin/api', auth);
@@ -117,10 +121,10 @@ router.delete('/admin/api/uploads/:id', (req, res) => {
 router.post('/admin/api/uploads/clear-history', (req, res) => { const r = D.run('DELETE FROM uploads WHERE deleted=1'); audit(req, 'upload_history_cleared', r.changes); res.json({ ok: true, removed: r.changes }); });
 /* admin-only deletion of recorded data: nothing is removed from the admin panel unless the admin asks for it here */
 router.post('/admin/api/data/purge', (req, res) => {
-  const { what, olderThanDays } = req.body || {}, d = Math.max(0, Math.floor(+olderThanDays || 0)), cut = Date.now() - d * 864e5;
-  const T = { events: 'events', errors: "events WHERE type='error' AND 1", audit: 'audit' };
-  if (what === 'events') { const r = d ? D.run('DELETE FROM events WHERE ts<?', cut) : D.run('DELETE FROM events'); D.run('DELETE FROM error_status WHERE fp NOT IN (SELECT fp FROM events WHERE fp IS NOT NULL)'); audit(req, 'events_purged', `older than ${d} days: ${r.changes}`); return res.json({ ok: true, removed: r.changes }); }
-  if (what === 'audit') { const r = d ? D.run('DELETE FROM audit WHERE ts<?', cut) : D.run('DELETE FROM audit'); return res.json({ ok: true, removed: r.changes }); }
+  const { what, olderThanDays, all } = req.body || {}, n = Number(olderThanDays), d = Math.floor(n), cut = Date.now() - d * 864e5;
+  if (all !== true && !(Number.isInteger(n) && n >= 1 && n <= 3650)) return res.status(400).json({ error: 'Enter a number of days (1 or more), or choose Delete all.' });
+  if (what === 'events') { const r = all === true ? D.run('DELETE FROM events') : D.run('DELETE FROM events WHERE ts<?', cut); D.run('DELETE FROM error_status WHERE fp NOT IN (SELECT fp FROM events WHERE fp IS NOT NULL)'); audit(req, 'events_purged', `older than ${d} days: ${r.changes}`); return res.json({ ok: true, removed: r.changes }); }
+  if (what === 'audit') { const r = all === true ? D.run('DELETE FROM audit') : D.run('DELETE FROM audit WHERE ts<?', cut); return res.json({ ok: true, removed: r.changes }); }
   res.status(400).json({ error: 'Unknown data set' });
 });
 router.post('/admin/api/uploads/purge', (req, res) => { let n = 0; for (const r of D.all('SELECT * FROM uploads WHERE deleted=0')) { P.dropFile(r, 'admin'); n++; } audit(req, 'uploads_purged', n); res.json({ ok: true, deleted: n }); });
@@ -138,7 +142,7 @@ router.get('/admin/api/visitors', (req, res) => {
   });
 });
 router.get('/admin/api/events', (req, res) => {
-  const type = req.query.type && /^[a-z_]+$/.test(req.query.type) ? req.query.type : null, lim = Math.min(200, parseInt(req.query.limit, 10) || 60);
+  const type = req.query.type && /^[a-z_]+$/.test(req.query.type) ? req.query.type : null, lim = Math.max(1, Math.min(200, parseInt(req.query.limit, 10) || 60));
   res.json({ rows: D.all(`SELECT id,ts,type,tool,platform,ok,ms,files,bytes,msg,browser,os,device,ver,country FROM events ${type ? 'WHERE type=?' : ''} ORDER BY id DESC LIMIT ${lim}`, ...(type ? [type] : [])) });
 });
 
@@ -178,7 +182,8 @@ router.post('/admin/api/password', (req, res) => {
   const a = D.getSetting('admin'), { current, next } = req.body || {};
   if (!S.verifyPassword(String(current || ''), a.salt, a.hash)) return res.status(403).json({ error: 'Current password is wrong.' });
   if (String(next || '').length < 10) return res.status(400).json({ error: 'Use at least 10 characters.' });
-  D.setSetting('admin', { user: a.user, ...S.hashPassword(String(next)) }); audit(req, 'password_changed'); res.json({ ok: true });
+  const na = { user: a.user, ...S.hashPassword(String(next)) }; D.setSetting('admin', na); audit(req, 'password_changed');
+  res.set('Set-Cookie', `${COOKIE}=${encodeURIComponent(S.sign({ u: a.user, pv: pv(na) }, TTL))}; Path=/admin; HttpOnly; SameSite=Strict; Max-Age=${TTL / 1000}${req.secure ? '; Secure' : ''}`); res.json({ ok: true });   // other sessions are now signed out
 });
 router.get('/admin/api/audit', (req, res) => res.json({ rows: D.all('SELECT ts,actor,action,detail FROM audit ORDER BY id DESC LIMIT 200') }));
 router.get('/admin/api/export/:name.csv', (req, res) => {

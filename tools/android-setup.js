@@ -19,7 +19,7 @@ if (!/WRITE_EXTERNAL_STORAGE/.test(m)) m = m.replace('</manifest>', '    <uses-p
 wr(mf, m);
 
 // 3. version from package.json
-const bg = path.join(A, 'app/build.gradle'); if (fs.existsSync(bg)) { let g = rd(bg); const [a, b, c] = pkg.version.split('.').map(Number); g = g.replace(/versionCode \d+/, `versionCode ${a * 10000 + b * 100 + (c || 0)}`).replace(/versionName "[^"]*"/, `versionName "${pkg.version}"`); wr(bg, g); }
+const bg = path.join(A, 'app/build.gradle'); if (fs.existsSync(bg)) { let g = rd(bg); const [a, b, c] = pkg.version.split('.').map(v => parseInt(v, 10) || 0); g = g.replace(/versionCode \d+/, `versionCode ${a * 10000 + b * 100 + (c || 0)}`).replace(/versionName "[^"]*"/, `versionName "${pkg.version}"`); wr(bg, g); }
 
 // 4. app name
 const sv = path.join(A, 'app/src/main/res/values/strings.xml'); if (fs.existsSync(sv)) wr(sv, rd(sv).replace(/<string name="app_name">[^<]*</, '<string name="app_name">PixelKit<'));

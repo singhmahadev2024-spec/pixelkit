@@ -16,7 +16,9 @@
   let queue = []; try { queue = JSON.parse(LS('pk-q') || '[]'); } catch { }
   const allowed = () => !!API && !(consent && consent.ok === false); // on by default; a user can still opt out in Privacy & data
   const saveQ = () => LS('pk-q', JSON.stringify(queue.slice(-200)));
-  let timer = 0, flushing = false;
+  let timer = 0, flushing = false, fails = 0;
+  const backoff = () => Math.min(300000, 2000 * 2 ** Math.min(fails, 8));
+  const scrub = s => String(s || '').replace(/[\w .()\-\[\]]+\.(pdf|docx?|xlsx?|pptx?|csv|jpe?g|png|webp|gif|bmp|heic|avif|epub|txt|odt|rtf)\b/gi, '[file]').replace(/\b[A-Za-z]:\\[^\s]*|\/(?:home|Users|storage)\/[^\s]*/g, '[path]').slice(0, 300);
 
   function event(type, data) { if (!allowed()) return; queue.push({ type, ts: Date.now(), ...data }); saveQ(); clearTimeout(timer); timer = setTimeout(flush, queue.length >= 20 ? 0 : 4000); }
   async function flush(beacon) {
@@ -24,9 +26,9 @@
     const batch = queue.slice(0, 50), body = JSON.stringify({ vid, sid, platform, ver: CFG.version || '', events: batch });
     if (beacon && navigator.sendBeacon) { if (navigator.sendBeacon(API + '/api/track', new Blob([body], { type: 'text/plain' }))) { queue.splice(0, batch.length); saveQ(); } return; }
     flushing = true;
-    try { const r = await fetch(API + '/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }); if (r.ok || (r.status >= 400 && r.status < 500 && r.status !== 429)) { queue.splice(0, batch.length); saveQ(); } }
-    catch { /* offline: keep queue */ }
-    flushing = false; if (queue.length && navigator.onLine) timer = setTimeout(flush, 2000);
+    try { const r = await fetch(API + '/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }); if (r.ok) fails = 0; else if (r.status >= 500 || r.status === 429) fails++; if (r.ok || (r.status >= 400 && r.status < 500 && r.status !== 429)) { queue.splice(0, batch.length); saveQ(); } }
+    catch { fails++; /* server unreachable: keep the queue and retry later */ }
+    flushing = false; if (queue.length && navigator.onLine) timer = setTimeout(flush, backoff());
   }
   addEventListener('online', () => flush()); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(true); });
 
@@ -48,11 +50,11 @@
     platform, api: API, privacy,
     open: (tool, section) => event('tool_open', { tool, section }),
     run: (tool, section, ok, ms, files, bytes) => event('tool_run', { tool, section, ok: ok ? 1 : 0, ms: Math.round(ms), files, bytes }),
-    error: (msg, tool) => event('error', { msg: String(msg || 'error').slice(0, 300), tool }),
+    error: (msg, tool) => event('error', { msg: scrub(msg || 'error'), tool }),
     download: tool => event('download', { tool }), install: () => event('install', {})
   };
-  addEventListener('error', e => event('error', { msg: e.message || 'script error' }));
-  addEventListener('unhandledrejection', e => event('error', { msg: (e.reason && e.reason.message) || String(e.reason || 'promise rejected') }));
+  addEventListener('error', e => event('error', { msg: scrub(e.message || 'script error') }));
+  addEventListener('unhandledrejection', e => event('error', { msg: scrub((e.reason && e.reason.message) || String(e.reason || 'promise rejected')) }));
   addEventListener('appinstalled', () => PK.install());
   const start = () => { event('visit', { path: location.pathname + location.hash.slice(0, 20) }); const b = document.getElementById('privacy'); if (b) b.onclick = privacy; };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

@@ -34,7 +34,7 @@
     async save(blob, name) {
       const F = plug('Filesystem'), Sh = plug('Share'); if (!F) return Web.save(blob, name);
       if (st.saveMode === 'folder') {
-        try { try { await F.requestPermissions(); } catch { } const w = await F.writeFile({ path: 'PixelKit/' + name, data: await b64(blob), directory: 'DOCUMENTS', recursive: true }); return { ok: true, path: 'Documents/PixelKit/' + name, where: 'Documents/PixelKit/' + name, uri: w.uri }; }
+        try { try { await F.requestPermissions(); } catch { } let nm = name; try { await F.stat({ path: 'PixelKit/' + nm, directory: 'DOCUMENTS' }); nm = unique(name); } catch { } const w = await F.writeFile({ path: 'PixelKit/' + nm, data: await b64(blob), directory: 'DOCUMENTS', recursive: true }); return { ok: true, path: 'Documents/PixelKit/' + nm, where: 'Documents/PixelKit/' + name, uri: w.uri }; }
         catch (e) { st.folderBlocked = true; /* Android refused direct Documents access: use the share sheet so the file is never lost */ }
       }
       if (!Sh) return { ok: false };
@@ -47,7 +47,7 @@
     label: () => st.saveMode === 'folder' && hasFSA() ? (st.saveDirName ? st.saveDirName + ' (chosen folder)' : 'Chosen folder') : st.saveMode === 'downloads' || !hasFSA() ? 'Browser downloads folder' : 'Ask every time',
     async dirHandle() { try { const h = await idb('readonly', s => s.get('dir')); if (!h) return null; if ((await h.queryPermission({ mode: 'readwrite' })) !== 'granted' && (await h.requestPermission({ mode: 'readwrite' })) !== 'granted') return null; return h; } catch { return null; } },
     async save(blob, name) {
-      if (hasFSA() && st.saveMode === 'folder') { const h = await Web.dirHandle(); if (h) { try { const fh = await h.getFileHandle(name, { create: true }), w = await fh.createWritable(); await w.write(blob); await w.close(); return { ok: true, where: h.name + '/' + name }; } catch { } } }
+      if (hasFSA() && st.saveMode === 'folder') { const h = await Web.dirHandle(); if (h) { try { let nm = name; for (let i = 0; i < 20; i++) { try { await h.getFileHandle(nm); nm = unique(name); } catch { break; } } const fh = await h.getFileHandle(nm, { create: true }), w = await fh.createWritable(); await w.write(blob); await w.close(); return { ok: true, where: h.name + '/' + nm }; } catch { } } }
       if (hasFSA() && st.saveMode === 'ask') { try { const ext = (name.match(/\.[^.]+$/) || [''])[0], fh = await showSaveFilePicker({ suggestedName: name, types: ext ? [{ description: ext.slice(1).toUpperCase() + ' file', accept: { [blob.type || 'application/octet-stream']: [ext] } }] : undefined }), w = await fh.createWritable(); await w.write(blob); await w.close(); return { ok: true, where: fh.name }; } catch (e) { if (e && e.name === 'AbortError') return { ok: false, canceled: true }; } }
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       return { ok: true, where: 'your browser’s downloads folder' };
@@ -68,12 +68,14 @@
   if (kind === 'android' && plug('App')) plug('App').addListener('backButton', async () => { if (!(await Back.handle())) { if (fallbackBack && (await fallbackBack())) return; plug('App').exitApp(); } });
   const buzz = () => { const H = plug('Haptics'); if (H && H.impact) H.impact({ style: 'LIGHT' }).catch(() => { }); };
 
+  let queue = Promise.resolve();   // saves run one at a time so names and folder prompts never collide
   const Platform = {
     kind, isTablet, isMobile: () => kind === 'android' && !isTablet(),
     settings: { get: () => ({ ...st }), set: o => { st = { ...st, ...o }; persist(); } },
     caps: { chooseFolder: kind === 'desktop' || (kind === 'web' && hasFSA()), reveal: !!A.canReveal, saveModes: kind === 'android' ? ['folder', 'ask'] : kind === 'desktop' ? ['ask', 'folder', 'downloads'] : hasFSA() ? ['ask', 'folder', 'downloads'] : ['downloads'] },
     saveLabel: () => A.label(),
-    async save(blob, name, meta) { const r = await A.save(blob, name); if (r.ok) { addHist({ name, size: blob.size, tool: meta && meta.tool || '', t: Date.now(), path: r.path || '', where: r.where || '' }); buzz(); } return r; },
+    async save(blob, name, meta) { const run = () => this._save(blob, name, meta), p = queue.then(run, run); queue = p.catch(() => { }); return p; },
+    async _save(blob, name, meta) { const r = await A.save(blob, name); if (r.ok) { addHist({ name, size: blob.size, tool: meta && meta.tool || '', t: Date.now(), path: r.path || '', where: r.where || '' }); buzz(); } return r; },
     async chooseFolder() { return A.chooseFolder ? A.chooseFolder() : null; },
     reveal: p => A.reveal && p ? A.reveal(p) : null,
     history: { list: hist, clear: () => LS('pk-hist', '[]') },
@@ -92,5 +94,5 @@
       }
     }
   };
-  window.Platform = Platform; Platform.boot();
+  window.Platform = Platform; Platform.ready = Platform.boot();
 })();

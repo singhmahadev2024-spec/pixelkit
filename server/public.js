@@ -6,6 +6,8 @@ const UP = path.join(cfg.dataDir, 'uploads');
 const TYPES = new Set(['visit', 'tool_open', 'tool_run', 'error', 'download', 'share', 'consent', 'install']);
 const PLATFORMS = new Set(['web', 'desktop', 'android', 'ios', 'pwa']);
 const str = (v, n) => (v == null ? null : String(v).replace(/[\u0000-\u001f]/g, ' ').slice(0, n));
+const tsOf = (v, now) => { const t = Number(v); return Number.isFinite(t) ? Math.min(now, Math.max(now - 7 * 864e5, Math.round(t))) : now; };   // client clock, clamped to the last 7 days
+const MINOR = c => (['JPY', 'KRW', 'VND', 'CLP', 'ISK', 'UGX'].includes(c) ? 1 : ['KWD', 'BHD', 'OMR', 'JOD', 'TND'].includes(c) ? 1000 : 100);
 const int = v => (Number.isFinite(+v) ? Math.max(0, Math.min(2 ** 31, Math.round(+v))) : null);
 /** error messages may contain file names or emails: strip them before they are stored */
 const clean = m => str(m, 300)?.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '<email>').replace(/https?:\/\/[^\s)]+/g, u => u.split('?')[0]).replace(/[^\s\\/]+\.(pdf|jpe?g|png|webp|gif|docx?|xlsx?|pptx?|epub|zip|odt|rtf|csv|txt)\b/gi, '<file>');
@@ -18,13 +20,14 @@ router.use('/api', (req, res, next) => {
   if (req.method === 'OPTIONS') return res.sendStatus(204);
   next();
 });
-const trackLimit = S.limiter(120, 60e3), uploadLimit = S.limiter(60, 3600e3);
+const trackLimit = S.limiter(120, 60e3), uploadLimit = S.limiter(60, 3600e3), trackGlobal = S.limiter(3000, 60e3);
 
 router.get('/api/health', (req, res) => res.json({ ok: true, time: Date.now() }));
 router.get('/api/config', (req, res) => res.json({ site: cfg.siteName, noticeVersion: D.getSetting('notice_version', 1), retentionDays: cfg.eventRetentionDays, trackingEnabled: D.getSetting('tracking_enabled', true) }));
 
-router.post('/api/track', express.json({ limit: '64kb' }), (req, res) => {
-  if (!trackLimit(ipOf(req))) return res.status(429).json({ ok: false });
+/* text/plain is accepted too: navigator.sendBeacon (used when the page closes) cannot send application/json without a CORS preflight */
+router.post('/api/track', express.json({ limit: '64kb', type: ['application/json', 'text/plain'] }), (req, res) => {
+  if (!trackLimit(ipOf(req)) || !trackGlobal('all')) return res.status(429).json({ ok: false });
   if (!D.getSetting('tracking_enabled', true)) return res.json({ ok: true, stored: 0 });
   const b = req.body || {}, list = Array.isArray(b.events) ? b.events.slice(0, 50) : [];
   const ua = parseUa(req.get('user-agent')), now = Date.now(), iph = S.ipHash(ipOf(req)), country = str(req.get('cf-ipcountry') || req.get('x-vercel-ip-country') || req.get('x-country'), 2);
@@ -32,7 +35,7 @@ router.post('/api/track', express.json({ limit: '64kb' }), (req, res) => {
   let stored = 0;
   D.tx(() => list.forEach(e => {
     if (!e || !TYPES.has(e.type)) return;
-    const ts = Math.min(now, Math.max(now - 7 * 864e5, int(e.ts) || now)), msg = e.type === 'error' ? clean(e.msg) : null, tool = str(e.tool, 60);
+    const ts = tsOf(e.ts, now), msg = e.type === 'error' ? clean(e.msg) : null, tool = str(e.tool, 60);
     D.run('INSERT INTO events(ts,day,vid,sid,platform,type,tool,section,ok,ms,files,bytes,msg,fp,path,browser,os,device,ver,country,ip_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       ts, S.dayStr(ts), vid, sid, platform, e.type, tool, str(e.section, 12), e.ok == null ? null : (e.ok ? 1 : 0), int(e.ms), int(e.files), int(e.bytes), msg,
       e.type === 'error' ? fingerprint(e.type, tool, msg) : null, str(e.path, 80), ua.browser, ua.os, ua.device, ver, country, iph);
@@ -74,11 +77,12 @@ const dropFile = (r, reason) => { try { fs.unlinkSync(path.join(UP, r.id)); } ca
 /* ---------- payment webhook (Razorpay): records earnings automatically ---------- */
 router.post('/api/webhooks/razorpay', express.raw({ type: '*/*', limit: '256kb' }), (req, res) => {
   if (!cfg.razorpaySecret) return res.status(404).end();
-  const sig = String(req.get('x-razorpay-signature') || ''), exp = S.crypto.createHmac('sha256', cfg.razorpaySecret).update(req.body).digest('hex');
-  if (sig.length !== exp.length || !S.crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(exp))) return res.status(401).end();
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).end();
+  const sig = Buffer.from(String(req.get('x-razorpay-signature') || '')), exp = Buffer.from(S.crypto.createHmac('sha256', cfg.razorpaySecret).update(req.body).digest('hex'));
+  if (sig.length !== exp.length || !S.crypto.timingSafeEqual(sig, exp)) return res.status(401).end();
   try {
     const ev = JSON.parse(req.body.toString()), p = ev.payload && ev.payload.payment && ev.payload.payment.entity;
-    if (ev.event === 'payment.captured' && p) { const now = Date.now(); D.run('INSERT OR IGNORE INTO revenue(ts,day,source,amount,currency,note,ref,created_by) VALUES(?,?,?,?,?,?,?,?)', now, S.dayStr(now), 'razorpay', p.amount / 100, p.currency || cfg.currency, str(p.description, 120), 'rzp_' + p.id, 'webhook'); }
+    if (ev.event === 'payment.captured' && p) { const now = Date.now(); D.run('INSERT OR IGNORE INTO revenue(ts,day,source,amount,currency,note,ref,created_by) VALUES(?,?,?,?,?,?,?,?)', now, S.dayStr(now), 'razorpay', p.amount / MINOR(String(p.currency || 'INR').toUpperCase()), p.currency || cfg.currency, str(p.description, 120), 'rzp_' + p.id, 'webhook'); }
     res.json({ ok: true });
   } catch { res.status(400).end(); }
 });
@@ -88,7 +92,7 @@ const sweep = () => {
   let n = 0;
   for (const r of D.all('SELECT * FROM uploads WHERE deleted=0 AND expires<=?', Date.now())) { dropFile(r, 'expired'); n++; }
   const known = new Set(D.all('SELECT id FROM uploads WHERE deleted=0').map(r => r.id));
-  for (const f of fs.readdirSync(UP)) { const p = path.join(UP, f); if (!known.has(f) && Date.now() - fs.statSync(p).mtimeMs > 3600e3) { try { fs.unlinkSync(p); n++; } catch { } } }
+  for (const f of fs.readdirSync(UP)) { try { const p = path.join(UP, f); if (!known.has(f) && Date.now() - fs.statSync(p).mtimeMs > 3600e3) { fs.unlinkSync(p); n++; } } catch { /* file vanished mid-sweep: keep going */ } }
   // Admin records (events, upload history, audit) are kept until the admin deletes them. Auto-purge only if EVENT_RETENTION_DAYS > 0.
   if (cfg.eventRetentionDays > 0) { const cut = Date.now() - cfg.eventRetentionDays * 864e5; D.run('DELETE FROM events WHERE ts<?', cut); D.run('DELETE FROM uploads WHERE deleted=1 AND deleted_at<?', cut); D.run('DELETE FROM audit WHERE ts<?', cut); }
   return n;

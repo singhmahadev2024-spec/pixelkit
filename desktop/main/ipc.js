@@ -23,14 +23,19 @@ function register({ store, getWindow, config, updater }) {
   h('pk:save', async (e, name, bytes, opts = {}) => {
     const buf = Buffer.from(bytes); if (!buf.length || buf.length > MAX_SAVE_BYTES) throw new Error('Nothing to save or file too large');
     const fname = safeName(name), mode = ['ask', 'folder', 'downloads'].includes(opts.mode) ? opts.mode : store.get('saveMode', 'ask');
-    let target;
+    let target, auto = true;
     if (mode === 'folder' && isDir(store.get('saveDir'))) target = freeName(store.get('saveDir'), fname);
     else if (mode === 'downloads') { const d = path.join(app.getPath('downloads'), 'PixelKit'); fs.mkdirSync(d, { recursive: true }); target = freeName(d, fname); }
     else {
       const ext = path.extname(fname).slice(1), r = await dialog.showSaveDialog(getWindow(), { title: 'Save file', defaultPath: path.join(isDir(store.get('lastDir')) ? store.get('lastDir') : app.getPath('downloads'), fname), filters: ext ? [{ name: ext.toUpperCase() + ' file', extensions: [ext] }, { name: 'All files', extensions: ['*'] }] : undefined });
-      if (r.canceled || !r.filePath) return { canceled: true }; target = r.filePath; store.set({ lastDir: path.dirname(target) });
+      if (r.canceled || !r.filePath) return { canceled: true }; target = r.filePath; auto = false; store.set({ lastDir: path.dirname(target) });
     }
-    await fs.promises.writeFile(target, buf); return { path: target };
+    if (!auto) { await fs.promises.writeFile(target, buf); return { path: target }; }
+    for (let i = 0; i < 50; i++) {   // exclusive create: two quick saves of the same name never overwrite each other
+      try { await fs.promises.writeFile(target, buf, { flag: 'wx' }); return { path: target }; }
+      catch (e) { if (e.code !== 'EEXIST') throw e; target = freeName(path.dirname(target), fname); }
+    }
+    throw new Error('Could not find a free file name');
   });
 
   h('pk:reveal', (e, p) => { if (typeof p === 'string' && path.isAbsolute(p) && fs.existsSync(p)) shell.showItemInFolder(p); return true; });

@@ -67,6 +67,20 @@ test('admin can purge recorded data; default TTL is 1 hour', async () => {
   const cfg = require('../config'); assert.equal(cfg.uploadTtlHours, 1); assert.equal(cfg.eventRetentionDays, 0);
   sweepNow(); assert.ok(D.get('SELECT COUNT(*) c FROM events').c > 0, 'sweep keeps admin records');
   assert.equal((await j('/admin/api/uploads/clear-history', { method: 'POST', body: '{}' })).b.ok, true);
-  const r = (await j('/admin/api/data/purge', { method: 'POST', body: JSON.stringify({ what: 'events', olderThanDays: 0 }) })).b; assert.ok(r.removed > 0);
+  const r = (await j('/admin/api/data/purge', { method: 'POST', body: JSON.stringify({ what: 'events', all: true }) })).b; assert.ok(r.removed > 0);
   assert.equal(D.get('SELECT COUNT(*) c FROM events').c, 0);
+});
+
+test('client timestamps are kept; beacon text/plain accepted; blank purge rejected; password change signs out other sessions', async () => {
+  const before = D.get('SELECT COUNT(*) c FROM events').c, now = Date.now();
+  const r = await fetch(base + '/api/track', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ vid: 'b1', events: [{ type: 'visit', ts: now - 5000 }] }) });
+  assert.equal((await r.json()).stored, 1);
+  const row = D.get("SELECT ts FROM events WHERE vid='b1'"); assert.ok(Math.abs(row.ts - (now - 5000)) < 1500, 'ts must be the client time, not 7 days ago');
+  assert.equal((await j('/admin/api/data/purge', { method: 'POST', body: JSON.stringify({ what: 'events', olderThanDays: '' }) })).r.status, 400);
+  assert.equal(D.get('SELECT COUNT(*) c FROM events').c, before + 1, 'blank value must not delete anything');
+  const old = cookie; const ch = await j('/admin/api/password', { method: 'POST', body: JSON.stringify({ current: 'test-password-123', next: 'another-long-password' }) });
+  assert.equal(ch.b.ok, true); cookie = ch.r.headers.get('set-cookie').split(';')[0];
+  assert.equal((await fetch(base + '/admin/api/me', { headers: { cookie: old } })).status, 401, 'old session must be revoked');
+  assert.equal((await j('/admin/api/me')).r.status, 200);
+  const long = 'x'.repeat(20); assert.equal((await fetch(base + '/api/webhooks/razorpay', { method: 'POST', headers: { 'content-type': 'application/json', 'x-razorpay-signature': '\u00e9' + long }, body: '{}' })).status, 401);
 });

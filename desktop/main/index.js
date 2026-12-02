@@ -25,7 +25,7 @@ function main() {
     protocol.handle(C.SCHEME, req => {
       const p = decodeURIComponent(new URL(req.url).pathname), file = path.normalize(path.join(C.WWW, p === '/' ? 'index.html' : p));
       if (!file.startsWith(C.WWW + path.sep) && file !== C.WWW) return new Response('Forbidden', { status: 403 });
-      return net.fetch(pathToFileURL(file).toString());
+      return net.fetch(pathToFileURL(file).toString()).then(r => { const h = new Headers(r.headers); h.set('Content-Security-Policy', C.csp(config.api)); return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h }); });
     });
     ipc.register({ store, getWindow, config, updater });
     win = createMainWindow({ store, config });

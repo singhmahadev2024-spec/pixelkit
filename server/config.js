@@ -13,7 +13,7 @@ module.exports = {
   uploadMaxMb: num(env.UPLOAD_MAX_MB, 25),
   uploadTtlHours: num(env.UPLOAD_TTL_HOURS, 1),      // files are deleted this many hours after upload
   eventRetentionDays: num(env.EVENT_RETENTION_DAYS, 0),
-  trustProxy: env.TRUST_PROXY || '1',
+  trustProxy: env.TRUST_PROXY || '0',
   razorpaySecret: env.RAZORPAY_WEBHOOK_SECRET || '',
   siteName: env.SITE_NAME || 'PixelKit',
   currency: env.CURRENCY || 'INR',
