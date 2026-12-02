@@ -1,4 +1,6 @@
 name: Build PixelKit apps
+permissions:
+  contents: write
 on:
   workflow_dispatch:
   push:
@@ -6,6 +8,7 @@ on:
 jobs:
   desktop:
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
@@ -15,8 +18,9 @@ jobs:
         with: { node-version: 20 }
       - run: npm install
       - name: Point the app at the live server
+        shell: bash
         run: |
-          if [ -n "$PK_API" ]; then sed -i "s|api: \"\"|api: \"$PK_API\"|" www/config.js; fi
+          if [ -n "$PK_API" ]; then sed -i.bak "s|api: \"\"|api: \"$PK_API\"|" www/config.js && rm -f www/config.js.bak; fi
         env:
           PK_API: ${{ secrets.PK_API }}
       - run: npm run gen-sw
@@ -38,8 +42,9 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - run: npm install
       - name: Point the app at the live server
+        shell: bash
         run: |
-          if [ -n "$PK_API" ]; then sed -i "s|api: \"\"|api: \"$PK_API\"|" www/config.js; fi
+          if [ -n "$PK_API" ]; then sed -i.bak "s|api: \"\"|api: \"$PK_API\"|" www/config.js && rm -f www/config.js.bak; fi
         env:
           PK_API: ${{ secrets.PK_API }}
       - run: npm run gen-sw
@@ -52,3 +57,14 @@ jobs:
         with:
           name: PixelKit-android-apk
           path: android/app/build/outputs/apk/debug/*.apk
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [desktop, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+          generate_release_notes: true
