@@ -58,7 +58,7 @@ jobs:
           name: PixelKit-android-apk
           path: android/app/build/outputs/apk/debug/*.apk
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') }}   # publish whatever built, even if one platform is slow or fails
     needs: [desktop, android]
     runs-on: ubuntu-latest
     steps:
