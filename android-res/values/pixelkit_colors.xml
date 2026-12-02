@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <color name="ic_launcher_background">#FCF7EC</color>
   <color name="pk_green">#138808</color>
   <color name="pk_saffron">#FF9933</color>
   <color name="pk_paper">#FCF7EC</color>

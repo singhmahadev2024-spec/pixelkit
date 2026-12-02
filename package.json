@@ -64,33 +64,67 @@
     "asar": true,
     "fileAssociations": [
       {
-        "ext": [
-          "pdf"
-        ],
+        "ext": "pdf",
         "name": "PDF document",
         "role": "Editor"
       },
       {
-        "ext": [
-          "jpg",
-          "jpeg",
-          "png",
-          "webp",
-          "gif",
-          "bmp",
-          "avif",
-          "heic"
-        ],
+        "ext": "jpg",
         "name": "Image",
         "role": "Editor"
       },
       {
-        "ext": [
-          "docx",
-          "xlsx",
-          "pptx",
-          "epub"
-        ],
+        "ext": "jpeg",
+        "name": "Image",
+        "role": "Editor"
+      },
+      {
+        "ext": "png",
+        "name": "Image",
+        "role": "Editor"
+      },
+      {
+        "ext": "webp",
+        "name": "Image",
+        "role": "Editor"
+      },
+      {
+        "ext": "gif",
+        "name": "Image",
+        "role": "Editor"
+      },
+      {
+        "ext": "bmp",
+        "name": "Image",
+        "role": "Editor"
+      },
+      {
+        "ext": "avif",
+        "name": "Image",
+        "role": "Editor"
+      },
+      {
+        "ext": "heic",
+        "name": "Image",
+        "role": "Editor"
+      },
+      {
+        "ext": "docx",
+        "name": "Office / eBook",
+        "role": "Editor"
+      },
+      {
+        "ext": "xlsx",
+        "name": "Office / eBook",
+        "role": "Editor"
+      },
+      {
+        "ext": "pptx",
+        "name": "Office / eBook",
+        "role": "Editor"
+      },
+      {
+        "ext": "epub",
         "name": "Office / eBook",
         "role": "Editor"
       }
