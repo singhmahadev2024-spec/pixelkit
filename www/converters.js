@@ -503,7 +503,7 @@ addC({
 
 /* image OCR (Image tools tab) */
 CONV.push({
-  section: 'img', id: 'i-ocr', group: 'Convert', name: 'Image to Text (OCR)', desc: 'Read text from photos and screenshots, fully offline.',
+  section: 'img', id: 'i-ocr', group: 'Convert', name: 'Image to Text (OCR)', desc: 'Read text from photos and screenshots, entirely on your device.',
   fields: [langField], noOut: true,
   async run(files, o, prog) {
     return eachIn(files, prog, async f => {

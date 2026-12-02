@@ -141,3 +141,11 @@ header{position:sticky}
 #install{background:var(--green);color:#fff;border:0;border-radius:999px;padding:7px 16px;font:600 13px var(--sans);cursor:pointer}
 #install:hover{background:var(--green-d)}
 #install[hidden]{display:none}
+
+/* tracking / sharing UI */
+.pk-foot{text-align:center;padding:10px 0 18px;font-size:12px}.linkbtn{background:none;border:0;color:var(--muted,#5d6b5f);text-decoration:underline;cursor:pointer;font:inherit}
+.acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pk-swal{font-family:Inter,system-ui,sans-serif}.pk-left{text-align:left;font-size:14px;line-height:1.5}.pk-left ul{padding-left:18px;margin:6px 0}
+.pk-link{width:100%;padding:8px;border:1px solid #ccc;border-radius:8px;font:12px 'JetBrains Mono',monospace;margin-bottom:6px}
+.pk-prog{height:8px;border-radius:4px;background:#e4dfce;overflow:hidden}.pk-prog div{height:100%;width:0;background:rgb(19,136,8);transition:width .2s}
+.pk-files{list-style:none;padding:0!important}.pk-files li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #e4dfce}.pk-del{border:1px solid #c0392b;color:#c0392b;background:none;border-radius:6px;padding:3px 8px;cursor:pointer}

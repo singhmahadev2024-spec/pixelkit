@@ -128,14 +128,14 @@ addS(alias('p-ppt2pdf', 's-ppt', G.to, 'PowerPoint to PDF', 'Convert PowerPoint 
 addS(alias('p-xls2pdf', 's-xls', G.to, 'Excel to PDF', 'Convert Excel sheets to PDF with all the columns fitted on the page. Nothing is uploaded.'));
 addS(alias('p-text2pdf', 's-txt', G.to, 'Text to PDF', 'Type or paste text and get a PDF with your font, page size and margins.'));
 addS(alias('p-epub2pdf', 's-epub', G.to, 'EPUB to PDF Converter', 'Turn an EPUB ebook into a printable PDF with the page size and font you pick.'));
-addS(alias('p-pptview', 's-pptview', G.to, 'PPT Viewer', 'Open and present PowerPoint files online without PowerPoint.'));
+addS(alias('p-pptview', 's-pptview', G.to, 'PPT Viewer', 'Open and present PowerPoint files without PowerPoint.'));
 addS(alias('p-2word', 's-2word', G.from, 'Convert PDF To Word', 'Convert a PDF to an editable Word file, free and with no watermark.'));
 addS(alias('p-2excel', 's-2excel', G.from, 'PDF to Excel', 'Turn PDF tables into rows and columns you can sort and add up.'));
 addS(alias('p-text', 's-text', G.from, 'PDF to Text', 'Copy or download the text of a PDF. Scanned pages are read too.', {}, { cta: 'Extract Text' }));
 addS(alias('p-2epub', 's-2epub', G.from, 'PDF to EPUB Converter', 'Turn one or more PDFs into an ebook for your reader.'));
-addS(alias('p-ocr', 's-ocr', G.from, 'OCR PDF', 'Make a scanned PDF searchable and copyable. English and Hindi work offline; 20+ more languages need a one-time download.'));
+addS(alias('p-ocr', 's-ocr', G.from, 'OCR PDF', 'Make a scanned PDF searchable and copyable. English and Hindi are built in; 20+ more languages need a one-time download.'));
 addS(alias('p-text', 's-count', G.from, 'Count Words in PDF', 'Count the words and characters in a PDF.', {}, { cta: 'Count Words' }));
-addS(alias('p-edit', 's-edit', G.edit, 'Edit PDF Online', 'Edit text and images, add or remove pages, sign, and add links.'));
+addS(alias('p-edit', 's-edit', G.edit, 'Edit PDF', 'Edit text and images, add or remove pages, sign, and add links.'));
 addS(alias('p-sign', 's-sign', G.edit, 'Sign PDF', 'Draw, type or upload your signature and place it on any PDF.'));
 addS(alias('p-form', 's-form', G.edit, 'Fill PDF Form', 'Type into the fields, tick boxes and sign, then download the filled form.'));
 addS(alias('p-sign', 's-addimg', G.edit, 'Add Image to PDF', 'Place a photo, logo or stamp on any page, resize it and set its opacity.', { mode: 'upload' }));
@@ -145,7 +145,7 @@ addS(alias('p-watermark', 's-wm', G.edit, 'PDF Watermark', 'Stamp text or an ima
 addS(alias('p-bw', 's-contrast', G.edit, 'PDF Contrast Editor', 'Brighten faded scans, sharpen dim text, or make a PDF grayscale.', { mode: 'fix' }));
 addS(alias('p-bw', 's-bw', G.edit, 'PDF to Black and White', 'Grayscale or pure black and white, all pages or some, text still selectable.', { mode: 'bw' }));
 addS(alias('p-verify', 's-verify', G.edit, 'Verify Signed PDF', 'Check who sealed a PixelKit signed PDF, when, and whether it changed since.'));
-addS(alias('p-edit', 's-classic', G.edit, 'Edit PDF Online (Classic Version)', 'The simpler editor with the tools in a left-hand column.', {}, { opt: { classic: true } }));
+addS(alias('p-edit', 's-classic', G.edit, 'Edit PDF (Classic Version)', 'The simpler editor with the tools in a left-hand column.', {}, { opt: { classic: true } }));
 addS(alias('p-reorder', 's-reorder', G.org, 'Rearrange PDF Pages', 'Put the pages of a PDF in a new order, then save.'));
 addS(alias('p-delete', 's-delete', G.org, 'Delete PDF Pages', 'Delete the pages you do not need from a PDF.'));
 addS(alias('p-rotate', 's-rotate', G.org, 'Rotate PDF', 'Turn one page or the whole PDF the right way up.'));
@@ -158,7 +158,7 @@ addS(alias('p-number', 's-num', G.org, 'Add Page Number to PDF', 'Add page numbe
 addS(alias('p-number', 's-bates', G.org, 'Add Bates Numbering to PDF', 'Stamp Bates numbers on legal papers with your own prefix and start number.', { mode: 'bates' }));
 addS(alias('p-protect', 's-protect', G.prot, 'Password Protect PDF', 'Lock a PDF with a password and limit printing or editing.'));
 addS(alias('p-unlock', 's-unlock', G.prot, 'Unlock PDF', 'Take the password off a PDF you own, in your browser.'));
-const CMP = [[20, 'Get a signature page or ID scan under 20KB in your browser.'], [25, 'Land between the 20KB and 50KB upload limits, with no watermark.'], [30, 'Get a scanned page under 30KB and keep it readable.'], [40, 'Fit a page or two under 40KB, free in your browser.'], [50, 'Compress any PDF to 50KB or less in a few seconds.'], [100, 'Reduce a PDF to 100KB for job forms and admissions.'], [150, 'Bring a PDF down to 150KB and keep the text readable.'], [200, 'Shrink a PDF to 200KB, the most common upload limit.'], [250, 'Compress a PDF to 250KB with a few clicks.'], [300, 'Get a PDF under 300KB for government and exam portals.'], [400, 'Reduce a PDF to 400KB and keep the quality.'], [500, 'Shrink a PDF to 500KB for email and online forms.'],
+const CMP = [[20, 'Get a signature page or ID scan under 20KB in your browser.'], [25, 'Land between the 20KB and 50KB upload limits, with no watermark.'], [30, 'Get a scanned page under 30KB and keep it readable.'], [40, 'Fit a page or two under 40KB, free in your browser.'], [50, 'Compress any PDF to 50KB or less in a few seconds.'], [100, 'Reduce a PDF to 100KB for job forms and admissions.'], [150, 'Bring a PDF down to 150KB and keep the text readable.'], [200, 'Shrink a PDF to 200KB, the most common upload limit.'], [250, 'Compress a PDF to 250KB with a few clicks.'], [300, 'Get a PDF under 300KB for government and exam portals.'], [400, 'Reduce a PDF to 400KB and keep the quality.'], [500, 'Shrink a PDF to 500KB for email and forms.'],
   [1024, 'Get a PDF under 1MB for faster uploads and sharing.'], [2048, 'Compress a PDF to 2MB in seconds.'], [3072, 'Bring a PDF down to 3MB without losing quality.'], [4096, 'Reduce a PDF to 4MB and save storage space.'], [5120, 'Get a large PDF under 5MB while it stays sharp.'], [10240, 'Shrink a very large PDF to 10MB or less.']];
 CMP.forEach(([kb, d]) => addS(sizeTool('c-' + kb, G.more, 'Compress PDF To ' + (kb >= 1024 ? kb / 1024 + 'MB' : kb + 'kb'), d, kb)));
 [['Reduce PDF Size', 'Reduce a PDF to 100KB, 200KB, 1MB or any size you type.', 100], ['Resize PDF in MB', 'Bring a big PDF under 1MB, 2MB, 5MB or 10MB.', 1024], ['Resize PDF', 'Change a PDF to the file size you want.', 300], ['PDF KB to MB', 'Resize a PDF to an exact MB size like 1MB, 2MB or 5MB.', 2048]]
@@ -175,5 +175,5 @@ const SUITE_CARDS = [
 function renderSuiteCatalog(box, q) {
   const entries = [];
   SUITE_CARDS.forEach(([g, cards]) => cards.forEach(([n, id, d]) => entries.push({ title: n, desc: d || byId(id).desc, group: g, go: () => selectTool(id) })));
-  renderGrouped(box, q, 'PDF suite', 'Every tool below works on your device, online or offline. Pick one, add your files and download the result.', entries, SUITE_CARDS.map(c => c[0]));
+  renderGrouped(box, q, 'PDF suite', 'Every tool below works on your device. Pick one, add your files and download the result.', entries, SUITE_CARDS.map(c => c[0]));
 }

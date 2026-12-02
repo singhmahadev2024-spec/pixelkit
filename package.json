@@ -1,8 +1,8 @@
 {
   "name": "pixelkit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "PixelKit: offline image and PDF toolkit (web, desktop, Android)",
-  "main": "main.js",
+  "main": "desktop/main/index.js",
   "author": {
     "name": "PixelKit",
     "email": "pixelkit@example.com"
@@ -17,14 +17,19 @@
     "android:sync": "cap sync android",
     "gen-sw": "node tools/gen-sw.js",
     "serve": "npx --yes http-server www -p 8080 -c-1",
-    "android:add": "cap add android && cap sync android"
+    "android:add": "cap add android && node tools/android-setup.js && cap sync android",
+    "desktop": "electron .",
+    "test:desktop": "node test/desktop.test.js",
+    "test:all": "node test/test.js && node test/desktop.test.js",
+    "android:setup": "node tools/android-setup.js"
   },
   "build": {
     "appId": "com.pixelkit.app",
     "productName": "PixelKit",
     "files": [
-      "main.js",
-      "www/**/*"
+      "desktop/**/*",
+      "www/**/*",
+      "package.json"
     ],
     "win": {
       "icon": "www/icon-512.png",
@@ -38,6 +43,12 @@
       "category": "Graphics",
       "target": [
         "AppImage"
+      ],
+      "mimeTypes": [
+        "application/pdf",
+        "image/jpeg",
+        "image/png",
+        "image/webp"
       ]
     },
     "mac": {
@@ -49,6 +60,45 @@
     },
     "directories": {
       "output": "dist"
+    },
+    "asar": true,
+    "fileAssociations": [
+      {
+        "ext": [
+          "pdf"
+        ],
+        "name": "PDF document",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "jpg",
+          "jpeg",
+          "png",
+          "webp",
+          "gif",
+          "bmp",
+          "avif",
+          "heic"
+        ],
+        "name": "Image",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "docx",
+          "xlsx",
+          "pptx",
+          "epub"
+        ],
+        "name": "Office / eBook",
+        "role": "Editor"
+      }
+    ],
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false
     }
   },
   "devDependencies": {
@@ -58,6 +108,13 @@
     "@capacitor/core": "^6.0.0",
     "@capacitor/android": "^6.0.0",
     "@capacitor/filesystem": "^6.0.0",
-    "@capacitor/share": "^6.0.0"
+    "@capacitor/share": "^6.0.0",
+    "@capacitor/app": "^6.0.0",
+    "@capacitor/status-bar": "^6.0.0",
+    "@capacitor/splash-screen": "^6.0.0",
+    "@capacitor/haptics": "^6.0.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.0"
   }
 }

@@ -82,7 +82,7 @@ function sizeTool(c) {
   if (c.stamp) f.push({ k: 'stamp', label: 'Print name & date strip on the photo', type: 'checkbox', def: true }, { k: 'name', label: 'Name', type: 'text', def: '', hide: o => !o.stamp }, { k: 'date', label: 'Date (e.g. 01-01-2000)', type: 'text', def: '', hide: o => !o.stamp });
   if (c.segment) f.push({ k: 'seg', label: 'Replace background (cut out the person)', type: 'checkbox', def: true });
   if (c.segment || c.bgField) f.push({ ...F.bg, adv: false, def: c.bg || '#ffffff', label: 'Background colour' });
-  if (c.segment) f.push({ k: 'method', label: 'Cut-out method', type: 'select', adv: true, def: 'ai', options: [['ai', 'Smart (offline AI model)'], ['plain', 'Plain background (colour fill)']] }, { k: 'tol', label: 'Plain-background tolerance', type: 'range', adv: true, min: 10, max: 120, def: 40, hide: o => o.method !== 'plain' });
+  if (c.segment) f.push({ k: 'method', label: 'Cut-out method', type: 'select', adv: true, def: 'ai', options: [['ai', 'Smart (AI model on your device)'], ['plain', 'Plain background (colour fill)']] }, { k: 'tol', label: 'Plain-background tolerance', type: 'range', adv: true, min: 10, max: 120, def: 40, hide: o => o.method !== 'plain' });
   if (hasSize) f.push({ k: 'zoom', label: 'Zoom', type: 'range', adv: true, min: 100, max: 250, def: 100, hide: o => o.mode !== 'fill' }, { k: 'px', label: 'Move left / right', type: 'range', adv: true, min: -50, max: 50, def: 0, hide: o => o.mode !== 'fill' }, { k: 'py', label: 'Move up / down', type: 'range', adv: true, min: -50, max: 50, def: 0, hide: o => o.mode !== 'fill' });
   if (c.gray !== undefined) f.push({ k: 'gray', label: 'Convert to grayscale', type: 'checkbox', def: c.gray });
   if (c.kinds) f.push({ k: 'kbmin', label: 'Minimum size (KB)', type: 'number', def: c.kinds[0][2].min, min: 0, row: 'kbr' }, { k: 'kbmax', label: 'Maximum size (KB)', type: 'number', def: c.kinds[0][2].max, min: 1, row: 'kbr' });
@@ -110,23 +110,23 @@ function sizeTool(c) {
 const G_SIZE = 'Resize to a size', G_KB = 'Compress to a file size', G_ID = 'Passport & ID photos', G_EXAM = 'Exam photos & signatures', G_SIGN = 'Signature makers', G_FX = 'Effects', G_RET = 'Retouch & blur', G_DPI = 'DPI & quality', G_LAYOUT = 'Combine & layout';
 const P = (id, name, desc, w, h, u, extra = {}) => sizeTool({ id, name, desc, w, h, u, group: G_SIZE, cta: 'Resize Image', ...extra });
 
-sizeTool({ id: 'q-sig-10-20', group: G_KB, name: 'Signature Between 10kb To 20kb', desc: 'Easily convert image size to 10kb-20kb with our fast, secure online tool. Resize dimensions, crop, and download perfect images for government job applications and more.', w: 6, h: 2, u: 'cm', mode: 'pad', kb: 20, kbMin: 10, cta: 'Make Signature', suffix: '_sign_10-20kb' });
+sizeTool({ id: 'q-sig-10-20', group: G_KB, name: 'Signature Between 10kb To 20kb', desc: 'Easily convert image size to 10kb-20kb with our fast, secure tool. Resize dimensions, crop, and download perfect images for government job applications and more.', w: 6, h: 2, u: 'cm', mode: 'pad', kb: 20, kbMin: 10, cta: 'Make Signature', suffix: '_sign_10-20kb' });
 P('q-fb-profile', 'Resize Image for Facebook Profile - No Cropping', 'Effortlessly resize your Facebook profile pictures. Adjust your photos to a perfect 1:1 aspect ratio without cropping. Fast, secure, and user-friendly.', 1080, 1080, 'px', { mode: 'pad', bgField: true });
-sizeTool({ id: 'q-bd-passport', group: G_ID, name: 'Bangladesh Passport Size Photo', desc: 'Create a perfect Bangladesh passport size photo (45mm x 35mm) online. Fast, secure, customizable, and compliant with visa photo requirements.', w: 35, h: 45, u: 'mm', mode: 'fill', segment: true, bg: '#ffffff', sheet: true, cta: 'Make Photo', suffix: '_bd_passport', dpi: 300 });
-P('q-512', 'Convert Image to 512x512', 'Need a 512x512 image converter for govt jobs or admissions? Supports PNG, JPG, and WEBP formats. Online, secure, and user-friendly for all your needs.', 512, 512, 'px', { cta: 'Convert Image' });
+sizeTool({ id: 'q-bd-passport', group: G_ID, name: 'Bangladesh Passport Size Photo', desc: 'Create a perfect Bangladesh passport size photo (45mm x 35mm). Fast, secure, customizable, and compliant with visa photo requirements.', w: 35, h: 45, u: 'mm', mode: 'fill', segment: true, bg: '#ffffff', sheet: true, cta: 'Make Photo', suffix: '_bd_passport', dpi: 300 });
+P('q-512', 'Convert Image to 512x512', 'Need a 512x512 image converter for govt jobs or admissions? Supports PNG, JPG, and WEBP formats., secure, and user-friendly for all your needs.', 512, 512, 'px', { cta: 'Convert Image' });
 sizeTool({ id: 'q-2x2', group: G_ID, name: '2x2 Image With White Background', desc: 'Make 2x2 images with a white background effortlessly. Resize, download in various formats for a clean, professional touch.', w: 2, h: 2, u: 'in', mode: 'pad', bg: '#ffffff', bgField: true, dpi: 300, sheet: true, cta: 'Make 2x2 Image', suffix: '_2x2' });
-sizeTool({ id: 'q-20kb', group: G_KB, name: 'Resize Image to 20kb', desc: 'Resize your images to 20kb. Perfect for online forms, job applications, signatures, and official documents.', kb: 20, cta: 'Compress to 20KB', suffix: '_20kb' });
-sizeTool({ id: 'q-100kb', group: G_KB, name: 'Resize Image to 100kb', desc: 'Easily resize your images to the required 100KB for job, school, or online submissions. Maintain quality while meeting portal specifications.', kb: 100, cta: 'Compress to 100KB', suffix: '_100kb' });
-sizeTool({ id: 'q-30-100kb', group: G_KB, name: 'Compress Image Between 30kb To 100kb', desc: 'Resize images between 30kb to 100kb quickly. User-friendly, secure, and perfect for online portals.', kb: 100, kbMin: 30, cta: 'Compress Image', suffix: '_30-100kb' });
-P('q-6x2', 'Resize Image to 6cm x 2cm', 'Resize your image to 6cm x 2cm online. Fast, easy, and secure. Perfect for government job applications. Crop, resize, and download in seconds!', 6, 2, 'cm');
+sizeTool({ id: 'q-20kb', group: G_KB, name: 'Resize Image to 20kb', desc: 'Resize your images to 20kb. Perfect for forms, job applications, signatures, and official documents.', kb: 20, cta: 'Compress to 20KB', suffix: '_20kb' });
+sizeTool({ id: 'q-100kb', group: G_KB, name: 'Resize Image to 100kb', desc: 'Easily resize your images to the required 100KB for job, school, or submissions. Maintain quality while meeting portal specifications.', kb: 100, cta: 'Compress to 100KB', suffix: '_100kb' });
+sizeTool({ id: 'q-30-100kb', group: G_KB, name: 'Compress Image Between 30kb To 100kb', desc: 'Resize images between 30kb to 100kb quickly. User-friendly, secure, and perfect for portals.', kb: 100, kbMin: 30, cta: 'Compress Image', suffix: '_30-100kb' });
+P('q-6x2', 'Resize Image to 6cm x 2cm', 'Resize your image to 6cm x 2cm. Fast, easy, and secure. Perfect for government job applications. Crop, resize, and download in seconds!', 6, 2, 'cm');
 P('q-4x2', 'Resize Image to 4cm x 2cm', 'Resize your image to 4cm x 2cm quickly. Perfect for signature uploads on job portals. Fast, secure, and easy to use.', 4, 2, 'cm');
 P('q-300', 'Resize Image to 300x300', 'Resize your images to 300x300 pixels. Perfect for passport photos & documents. Quick, customizable, and precise resizing.', 300, 300, 'px');
-P('q-200x230', 'Resize Image to 200x230 Pixels', 'Resize your image to 200 x 230 pixels in seconds! Perfect for online government job portals. Secure and easy-to-use tool with manual adjustment and cropping options.', 200, 230, 'px');
+P('q-200x230', 'Resize Image to 200x230 Pixels', 'Resize your image to 200 x 230 pixels in seconds! Perfect for government job portals. Secure and easy-to-use tool with manual adjustment and cropping options.', 200, 230, 'px');
 P('q-140x60', 'Resize Image to 140x60 Pixels', 'Quickly resize your images to 140 x 60 pixels. Fast, secure, and free tool perfect for resizing signatures for government job portals.', 140, 60, 'px');
 P('q-yt', 'Resize Image to 1024x576 for YouTube', 'Resize your images to the perfect 1024 x 576 pixels for YouTube banners in seconds! Free, secure, and easy-to-use.', 1024, 576, 'px');
 P('q-240x320', 'Resize Image to 240x320 Pixels', 'Resize images to 240 x 320 pixels quickly and securely. Perfect for government job applications. Easy cropping, compression, and high privacy protection.', 240, 320, 'px');
 P('q-320x240', 'Resize Image to 320x240 Pixels', 'Resize images to 320x240 pixels quickly. Free, easy-to-use tool for resizing passport photos, ID photos, and documents in seconds.', 320, 240, 'px');
-P('q-4x5', 'Resize Image to 4cm x 5cm', 'Easily resize your image to 4cm x 5cm online. Perfect for passport-size photos and official documents. Fast, secure, with background removal and free to use!', 4, 5, 'cm', { segment: true, bg: '#ffffff', segDefaultOff: true });
+P('q-4x5', 'Resize Image to 4cm x 5cm', 'Easily resize your image to 4cm x 5cm. Perfect for passport-size photos and official documents. Fast, secure, with background removal and free to use!', 4, 5, 'cm', { segment: true, bg: '#ffffff', segDefaultOff: true });
 P('q-1x1', 'Make 1x1 Photo', 'Resize your image to 1x1 inches instantly. Perfect for ID photos, with features like background removal, cropping, and secure image deletion.', 1, 1, 'in', { segment: true, bg: '#ffffff', dpi: 300 });
 P('q-480x640', 'Convert image pixels to 480x640', 'Resize images to 480x640 pixels quickly. Perfect for ID photos, offering cropping, background removal, and secure image handling.', 480, 640, 'px', { segment: true, bg: '#ffffff' });
 // background removal is opt-in on the generic presets that offer it
@@ -162,7 +162,7 @@ function dpiTool(c) {
     }
   });
 }
-dpiTool({ id: 'q-inc-dpi', name: 'Increase Image DPI', desc: 'Boost image DPI with ease. Increase image DPI for online submissions and high-quality prints. Optimize images today!', dpi: 300, resample: true, cta: 'Increase DPI', suffix: '_dpi' });
+dpiTool({ id: 'q-inc-dpi', name: 'Increase Image DPI', desc: 'Boost image DPI with ease. Increase image DPI for submissions and high-quality prints. Optimize images today!', dpi: 300, resample: true, cta: 'Increase DPI', suffix: '_dpi' });
 dpiTool({ id: 'q-dpi600', name: 'Convert Image DPI to 600', desc: 'Convert image DPI to 600 for NADRA. Set 3500px width, apply grayscale, and ensure JPG format. Secure, fast, and NADRA-compliant in seconds.', dpi: 600, resample: false, wpx: 3500, gray: true, cta: 'Convert to 600 DPI', suffix: '_600dpi' });
 addQ({
   id: 'q-reduce-res', group: G_DPI, name: 'Reduce Image Resolution', desc: "Reduce the resolution of your images. Instantly change the size of your pictures for job or admission portals. Process up to 10 images at once!", cta: 'Reduce Resolution', suffix: '_small', encode: encodeQ,
@@ -177,7 +177,7 @@ addQ({
 
 /* ---------- 5. Combine, crop, zoom out ---------- */
 addQ({
-  id: 'q-combine', group: G_LAYOUT, name: 'Combine Multiple Images', desc: 'Combine multiple images online for free! Easily merge photos horizontally or vertically, add customizable borders, and fit images perfectly.', cta: 'Combine Images', multi: true, encode: encodeQ,
+  id: 'q-combine', group: G_LAYOUT, name: 'Combine Multiple Images', desc: 'Combine multiple images for free! Easily merge photos horizontally or vertically, add customizable borders, and fit images perfectly.', cta: 'Combine Images', multi: true, encode: encodeQ,
   fields: [{ k: 'dir', label: 'Direction', type: 'select', def: 'h', options: [['h', 'Side by side (horizontal)'], ['v', 'Top to bottom (vertical)']] }, { k: 'fit', label: 'Fit', type: 'select', def: 'equal', options: [['equal', 'Make all the same height / width'], ['orig', 'Keep original sizes']] },
     { k: 'bw', label: 'Border around each image (px)', type: 'number', def: 6, min: 0, row: 'b' }, { k: 'bc', label: 'Border colour', type: 'color', def: '#000000', row: 'b' }, { k: 'gap', label: 'Gap between images (px)', type: 'number', def: 10, min: 0 }, { ...F.bg, adv: false, label: 'Background colour' }, F.kb, F.fmt('jpg'), F.q],
   async multiRun(imgs, o) {
@@ -191,7 +191,7 @@ addQ({
   }
 });
 addQ({
-  id: 'q-resize-crop', group: G_LAYOUT, name: 'Resize and Crop Image', desc: 'Easily crop and resize images online in seconds. Perfect for job applications, social media, and more. User-friendly, precise, and fast.', cta: 'Crop & Resize', preview: true, suffix: '_cropped', encode: encodeQ,
+  id: 'q-resize-crop', group: G_LAYOUT, name: 'Resize and Crop Image', desc: 'Easily crop and resize images in seconds. Perfect for job applications, social media, and more. User-friendly, precise, and fast.', cta: 'Crop & Resize', preview: true, suffix: '_cropped', encode: encodeQ,
   noteText: 'Drag on the picture to choose the crop. The same area is used for every image you add.',
   fields: [{ k: 'ratio', type: 'hidden', def: 4 / 3 }, { k: 'lock', label: 'Lock the crop to the width : height ratio', type: 'checkbox', def: true, apply: (v, set) => { set('ratio', v ? (+S.o.w / +S.o.h) || 0 : 0); cropDefault(); } },
     { k: 'w', label: 'Width', type: 'number', def: 800, min: 1, step: 'any', row: 'wh', sep: '×', apply: (v, set) => { if (S.o.lock && +v && +S.o.h) { set('ratio', +v / +S.o.h); cropDefault(); } } },
@@ -243,7 +243,7 @@ addQ({
   }
 });
 addQ({
-  id: 'q-watermark', group: G_FX, name: 'Watermark Multiple Images', desc: 'Watermark multiple images online free. Bulk watermark photos with text or logos. Fast, secure, no limits, no hidden fees - protect all your images now.', cta: 'Add Watermark', suffix: '_watermark', encode: encodeQ,
+  id: 'q-watermark', group: G_FX, name: 'Watermark Multiple Images', desc: 'Watermark multiple images free. Bulk watermark photos with text or logos. Fast, secure, no limits, no hidden fees - protect all your images now.', cta: 'Add Watermark', suffix: '_watermark', encode: encodeQ,
   fields: [{ k: 'kind', label: 'Watermark type', type: 'select', def: 'text', options: [['text', 'Text'], ['logo', 'Logo / image']] }, { k: 'text', label: 'Text', type: 'text', def: '© Your Name', hide: o => o.kind !== 'text' }, { k: 'logo', label: 'Logo (PNG with transparent background works best)', type: 'file', def: null, hide: o => o.kind !== 'logo' },
     { k: 'size', label: 'Size (% of image width)', type: 'range', min: 3, max: 80, def: 20 }, { k: 'op', label: 'Opacity', type: 'range', min: 5, max: 100, def: 55 }, { k: 'color', label: 'Text colour', type: 'color', def: '#ffffff', hide: o => o.kind !== 'text' },
     { k: 'tile', label: 'Repeat across the whole image', type: 'checkbox', def: false }, { k: 'rot', label: 'Rotation', type: 'range', min: -90, max: 90, def: 0 }, { k: 'pos', label: 'Position', type: 'select', def: 'br', options: [['tl', 'Top left'], ['tc', 'Top centre'], ['tr', 'Top right'], ['ml', 'Middle left'], ['mc', 'Centre'], ['mr', 'Middle right'], ['bl', 'Bottom left'], ['bc', 'Bottom centre'], ['br', 'Bottom right']], hide: o => o.tile }, ...fxFmt],
@@ -284,8 +284,8 @@ function regionMask(w, h, shape, feather) {
   x.beginPath(); if (shape === 'rect') x.rect(r.x * w, r.y * h, r.w * w, r.h * h); else x.ellipse((r.x + r.w / 2) * w, (r.y + r.h / 2) * h, r.w * w / 2, r.h * h / 2, 0, 0, Math.PI * 2); x.fill(); return m;
 }
 addQ({
-  id: 'q-gblur', group: G_RET, name: 'Gaussian Blur Image', desc: 'Apply gaussian blur online in seconds. Free tool to blur images or just the background. No limits, no watermarks, secure & easy to use.', cta: 'Blur Image', suffix: '_blur', encode: encodeQ,
-  fields: [{ k: 'r', label: 'Blur strength', type: 'range', min: 1, max: 60, def: 12 }, { k: 'bgonly', label: 'Blur only the background (keep the person sharp)', type: 'checkbox', def: false }, { k: 'method', label: 'Cut-out method', type: 'select', adv: true, def: 'ai', options: [['ai', 'Smart (offline AI model)'], ['plain', 'Plain background (colour fill)']], hide: o => !o.bgonly }, ...fxFmt],
+  id: 'q-gblur', group: G_RET, name: 'Gaussian Blur Image', desc: 'Apply gaussian blur in seconds. Free tool to blur images or just the background. No limits, no watermarks, secure & easy to use.', cta: 'Blur Image', suffix: '_blur', encode: encodeQ,
+  fields: [{ k: 'r', label: 'Blur strength', type: 'range', min: 1, max: 60, def: 12 }, { k: 'bgonly', label: 'Blur only the background (keep the person sharp)', type: 'checkbox', def: false }, { k: 'method', label: 'Cut-out method', type: 'select', adv: true, def: 'ai', options: [['ai', 'Smart (AI model on your device)'], ['plain', 'Plain background (colour fill)']], hide: o => !o.bgonly }, ...fxFmt],
   async one(c, o) {
     const px = o.r * Math.max(c.width, c.height) / 1000, bl = mk(c.width, c.height), bx = bl.getContext('2d'); bx.filter = `blur(${px}px)`; bx.drawImage(c, -px, -px, c.width + px * 2, c.height + px * 2); bx.filter = 'none';
     if (!o.bgonly) return bl;
@@ -293,7 +293,7 @@ addQ({
   }
 });
 addQ({
-  id: 'q-blurpart', group: G_RET, name: 'Blur Part of an Image', desc: 'Easily blur part of an image online. Hide faces, text, or objects with adjustable blur. 100% free, secure, no watermarks, and runs in your browser.', cta: 'Blur Selected Area', preview: true, suffix: '_blurred', encode: encodeQ,
+  id: 'q-blurpart', group: G_RET, name: 'Blur Part of an Image', desc: 'Easily blur part of an image. Hide faces, text, or objects with adjustable blur. 100% free, secure, no watermarks, and runs in your browser.', cta: 'Blur Selected Area', preview: true, suffix: '_blurred', encode: encodeQ,
   noteText: 'Drag on the picture to choose the area. The same area is used for every image you add.',
   fields: [{ k: 'fx', label: 'Effect', type: 'select', def: 'blur', options: [['blur', 'Blur'], ['pixel', 'Pixelate'], ['black', 'Black box']] }, { k: 'r', label: 'Strength', type: 'range', min: 2, max: 60, def: 25, hide: o => o.fx === 'black' }, regionShape, ...fxFmt],
   async one(c, o) {
@@ -343,7 +343,7 @@ const retouchTool = (id, name, desc, cta, d) => addQ({
     { k: 'up', label: 'Enlarge', type: 'select', def: 1, options: [[1, 'Keep size'], [2, '2x bigger']] }, ...fxFmt],
   async one(c, o) { o.up = +o.up; return retouch(c, o, d.strong); }
 });
-retouchTool('q-skin', 'Skin Retouching', 'Fast, natural skin retouching online. Remove blemishes, smooth skin, unblur faces, and improve image quality - completely free and private.', 'Retouch Skin', { area: 'skin', smooth: 55, texture: 30, sharp: 25, bright: 102, strong: false });
+retouchTool('q-skin', 'Skin Retouching', 'Fast, natural skin retouching. Remove blemishes, smooth skin, unblur faces, and improve image quality - completely free and private.', 'Retouch Skin', { area: 'skin', smooth: 55, texture: 30, sharp: 25, bright: 102, strong: false });
 retouchTool('q-face', 'Facial Retouching', 'Smooth skin, unblur faces, and enlarge images with facial retouching - secure, private, and completely free.', 'Retouch Face', { area: 'skin', smooth: 45, texture: 35, sharp: 40, bright: 104, strong: false });
 retouchTool('q-wrinkle', 'Remove Wrinkles from Photo', 'Remove wrinkles from a photo free. Smooth skin, clean the face, and enhance photo quality instantly. Fast, secure, and no watermark.', 'Smooth Wrinkles', { area: 'sel', smooth: 80, texture: 22, sharp: 15, bright: 102, strong: true });
 
@@ -410,10 +410,10 @@ const ICON_RULES = [[/label|shipping/i, 'tag'], [/passport|id photo|face|portrai
 const iconFor = s => { const [t, d] = s.split('||'); const r = ICON_RULES.find(([re]) => re.test(t)) || ICON_RULES.find(([re]) => re.test(d || '')); return ICONS[r ? r[1] : 'file']; };
 function toolCard(title, desc, go) {
   const ic = el('span', { className: 'ico' }); ic.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${iconFor(title + '||' + desc)}</svg>`;
-  return el('button', { type: 'button', className: 'tcard', onclick: go }, ic, el('em', { textContent: 'Offline' }), el('b', { textContent: title }), el('span', { textContent: desc }));
+  return el('button', { type: 'button', className: 'tcard', onclick: go }, ic, el('b', { textContent: title }), el('span', { textContent: desc }));
 }
 function privacyStrip() {
-  return el('div', { className: 'privacy' }, [['Nothing is uploaded', 'Files are processed on this device. They never touch a server.'], ['Works without internet', 'Everything, including OCR in English and Hindi, runs offline once installed.'], ['Install it anywhere', 'Windows, Mac and Linux desktop app, and an Android app.']].map(([b, s]) => el('div', {}, el('b', { textContent: b }), el('span', { textContent: s }))));
+  return el('div', { className: 'privacy' }, [['Nothing is uploaded', 'Files are processed on this device. They never touch a server.'], ['Fast and private', 'Everything, including OCR in English and Hindi, runs right on your device.'], ['Install it anywhere', 'Windows, Mac and Linux desktop app, and an Android app.']].map(([b, s]) => el('div', {}, el('b', { textContent: b }), el('span', { textContent: s }))));
 }
 /** One catalogue page: title, intro, group filter chips, grouped cards, privacy strip. entries: [{title, desc, group, go}] */
 function renderGrouped(box, q, title, intro, entries, order) {

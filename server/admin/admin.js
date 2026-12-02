@@ -1,0 +1,126 @@
+'use strict';
+const $ = s => document.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in attrs || {}) { const v = attrs[k]; if (v == null || v === false) continue; if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'value') e.value = v; else e.setAttribute(k, v); }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return e;
+}
+const num = n => (+n || 0).toLocaleString('en-IN');
+let CUR = 'INR';
+const money = n => { try { return new Intl.NumberFormat('en-IN', { style: 'currency', currency: CUR, maximumFractionDigits: 2 }).format(+n || 0); } catch { return CUR + ' ' + (+n || 0); } };
+const bytes = n => n > 1e9 ? (n / 1e9).toFixed(2) + ' GB' : n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : n > 1e3 ? (n / 1e3).toFixed(0) + ' KB' : (n || 0) + ' B';
+const when = t => t ? new Date(t).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '-';
+const ago = t => { const s = (Date.now() - t) / 1000; return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + ' min ago' : s < 86400 ? Math.floor(s / 3600) + ' h ago' : Math.floor(s / 86400) + ' d ago'; };
+const left = t => { const s = (t - Date.now()) / 1000; if (s <= 0) return 'expired'; return Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm left'; };
+async function api(path, opt = {}) {
+  const r = await fetch('/admin/api' + path, { credentials: 'same-origin', ...opt, headers: { 'Content-Type': 'application/json', ...(opt.headers || {}) }, body: opt.body ? JSON.stringify(opt.body) : undefined });
+  if (r.status === 401 && path !== '/login') { showLogin(); throw new Error('auth'); }
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Request failed'); return j;
+}
+const stat = (l, v, s, c) => h('div', { class: 'card stat ' + (c || '') }, h('div', { class: 'l' }, l), h('div', { class: 'v' }, v), s ? h('div', { class: 's' }, s) : null);
+const table = (cols, rows, empty = 'Nothing yet.') => rows.length ? h('div', { class: 'wrap' }, h('table', {}, h('thead', {}, h('tr', {}, cols.map(c => h('th', { class: c.n ? 'n' : '' }, c.t)))), h('tbody', {}, rows.map(r => h('tr', {}, cols.map(c => h('td', { class: (c.n ? 'n ' : '') + (c.c || '') }, c.f(r)))))))) : h('div', { class: 'empty' }, empty);
+const barCell = (v, max, o) => h('div', { class: 'bar' + (o ? ' o' : '') }, (() => { const i = document.createElement('i'); i.style.width = Math.max(2, max ? v / max * 100 : 0) + '%'; return i; })());
+function breakdown(title, rows, key = 'name', val = 'visitors') { const max = Math.max(1, ...rows.map(r => r[val])); return h('div', { class: 'card' }, h('h3', {}, title), rows.length ? table([{ t: '', f: r => r[key] || 'unknown' }, { t: '', f: r => barCell(r[val], max) }, { t: '', n: 1, f: r => num(r[val]) }], rows) : h('div', { class: 'empty' }, 'No data yet.')); }
+
+function chart(series, lines) {
+  const W = 640, H = 190, P = { l: 34, r: 8, t: 8, b: 22 }, n = series.length, svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const max = Math.max(1, ...lines.flatMap(l => series.map(s => s[l.k] || 0))), x = i => P.l + (n < 2 ? 0 : i * (W - P.l - P.r) / (n - 1)), y = v => P.t + (H - P.t - P.b) * (1 - v / max);
+  const mk = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  for (let g = 0; g <= 4; g++) { const v = max * g / 4; svg.append(mk('line', { x1: P.l, x2: W - P.r, y1: y(v), y2: y(v), stroke: 'currentColor', 'stroke-opacity': .12 })); const t = mk('text', { x: 2, y: y(v) + 4, 'font-size': 10, fill: 'currentColor', 'fill-opacity': .6 }); t.textContent = v >= 1000 ? Math.round(v / 1000) + 'k' : Math.round(v); svg.append(t); }
+  [0, Math.floor((n - 1) / 2), n - 1].forEach(i => { if (series[i]) { const t = mk('text', { x: x(i), y: H - 6, 'font-size': 10, 'text-anchor': i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle', fill: 'currentColor', 'fill-opacity': .6 }); t.textContent = series[i].day.slice(5); svg.append(t); } });
+  for (const l of lines) { svg.append(mk('polyline', { fill: 'none', stroke: l.c, 'stroke-width': 2, 'stroke-linejoin': 'round', points: series.map((s, i) => x(i) + ',' + y(s[l.k] || 0)).join(' ') })); }
+  const tip = series.map((s, i) => { const r = mk('rect', { x: x(i) - 4, y: 0, width: 8, height: H, fill: 'transparent' }); const t = mk('title', {}); t.textContent = s.day + '\n' + lines.map(l => l.t + ': ' + num(s[l.k])).join('\n'); r.append(t); return r; }); svg.append(...tip);
+  return h('div', { class: 'chart' }, svg, h('div', { class: 'legend' }, lines.map(l => h('span', {}, (() => { const i = document.createElement('i'); i.style.background = l.c; return i; })(), l.t))));
+}
+const G = 'rgb(19,136,8)', O = 'rgb(255,153,51)', R = 'rgb(192,57,43)';
+
+const days = () => $('#days').value;
+const VIEWS = {
+  async overview() {
+    const o = await api('/overview?days=' + days()), c = o.cards; CUR = o.currency;
+    return h('div', {},
+      h('div', { class: 'grid' }, stat('Active now', num(c.activeNow), 'last 5 minutes', 'g'), stat('Visitors today', num(c.visitorsToday), num(c.visitors7) + ' in 7 days', 'g'), stat('Visitors (30 d)', num(c.visitors30), num(c.visitorsAll) + ' all time', 'g'),
+        stat('Tool runs today', num(c.runsToday), num(c.runsPeriod) + ' in period', 'o'), stat('Failed runs', num(c.failsPeriod), 'in period', c.failsPeriod ? 'r' : ''), stat('Open errors', num(c.openErrors), num(c.errorsPeriod) + ' reports', c.openErrors ? 'r' : ''),
+        stat('Files on server', num(c.uploadsActive), bytes(c.uploadsBytes) + ' · files auto-deleted', 'o'), stat('Revenue this month', money(c.revenueMonth), money(c.revenueToday) + ' today', 'o'), stat('Revenue total', money(c.revenueTotal), money(c.revenuePeriod) + ' in period', 'o')),
+      h('div', { class: 'card' }, h('h3', {}, 'Traffic and tool use'), chart(o.series, [{ k: 'visitors', t: 'Visitors', c: G }, { k: 'runs', t: 'Tool runs', c: O }, { k: 'errors', t: 'Errors', c: R }])),
+      h('div', { class: 'two' }, h('div', { class: 'card' }, h('h3', {}, 'Revenue per day'), chart(o.series, [{ k: 'revenue', t: 'Revenue', c: O }])),
+        h('div', { class: 'card' }, h('h3', {}, 'Top tools'), table([{ t: 'Tool', f: r => r.tool }, { t: 'Runs', n: 1, f: r => num(r.runs) }, { t: 'Failed', n: 1, f: r => num(r.fails) }], o.topTools, 'No tool runs yet.'))),
+      breakdown('Platforms (web / desktop / android / pwa)', o.platforms));
+  },
+  async tools() {
+    const t = await api('/tools?days=' + days()), max = Math.max(1, ...t.rows.map(r => r.runs));
+    return h('div', {}, h('div', { class: 'two' }, breakdown('Runs by section', t.bySection.map(r => ({ name: r.section || 'other', visitors: r.runs }))), breakdown('Runs by platform', t.byPlatform.map(r => ({ name: r.platform, visitors: r.runs })))),
+      h('div', { class: 'card' }, h('h3', {}, 'Every tool'), table([{ t: 'Tool', f: r => r.tool }, { t: 'Section', f: r => r.section || '' }, { t: 'Usage', f: r => barCell(r.runs, max) }, { t: 'Runs', n: 1, f: r => num(r.runs) }, { t: 'Opens', n: 1, f: r => num(r.opens) }, { t: 'Users', n: 1, f: r => num(r.users) },
+        { t: 'Fail %', n: 1, f: r => r.runs ? Math.round(r.fails / r.runs * 100) + '%' : '0%' }, { t: 'Avg time', n: 1, f: r => r.avg_ms != null ? (r.avg_ms / 1000).toFixed(1) + ' s' : '-' }, { t: 'Data', n: 1, f: r => bytes(r.bytes) }, { t: 'Last used', f: r => ago(r.last_ts) }], t.rows, 'No tool runs in this period.')));
+  },
+  async errors() {
+    const st = VIEWS._est || 'open', e = await api('/errors?days=' + days() + '&status=' + st);
+    const box = h('div', {}, h('div', { class: 'row' }, ['open', 'resolved', 'all'].map(s => h('button', { class: 'btn sm' + (s === st ? ' primary' : ''), onclick: () => { VIEWS._est = s; load(); } }, s))),
+      h('div', { class: 'card' }, h('h3', {}, 'Errors, grouped by cause'), chart(e.trend.sort((a, b) => a.day < b.day ? -1 : 1), [{ k: 'errors', t: 'Errors per day', c: R }]), h('p', { class: 'note' }, 'Messages are scrubbed of emails, links and file names before they are stored.')),
+      h('div', { class: 'card' }, table([{ t: 'Error', c: 'msg', f: r => r.msg }, { t: 'Tool', f: r => r.tool || '' }, { t: 'Count', n: 1, f: r => num(r.count) }, { t: 'Users', n: 1, f: r => num(r.users) }, { t: 'Where', f: r => (r.platforms || '') + (r.browsers ? ' · ' + r.browsers : '') }, { t: 'Version', f: r => r.ver || '' }, { t: 'Last seen', f: r => ago(r.last_ts) },
+        { t: '', f: r => h('button', { class: 'btn sm', onclick: async () => { await api('/errors/resolve', { method: 'POST', body: { fp: r.fp, resolved: !r.resolved } }); load(); } }, r.resolved ? 'Reopen' : 'Resolve') }], e.rows, 'No errors. ')));
+    return box;
+  },
+  async uploads() {
+    const u = await api('/uploads?state=' + (VIEWS._ust || 'active')), t = u.totals;
+    return h('div', {}, h('div', { class: 'grid' }, stat('On server now', num(t.active), bytes(t.bytes_active), 'o'), stat('All time uploads', num(t.total), bytes(t.bytes_total)), stat('Auto-deleted files', num(t.expired), '', 'g'), stat('Deleted by users', num(t.by_user), ''), stat('Deleted by admin', num(t.by_admin)), stat('Downloads', num(t.downloads))),
+      (() => { const f = h('input', { type: 'file' }), out = h('div', { class: 'note' }); return h('div', { class: 'card' }, h('h3', {}, 'Upload a file and get a link'), h('p', { class: 'note' }, `Only you can do this. The link stops working and the file is deleted ${u.ttlHours} hour(s) after upload.`),
+        h('div', { class: 'row' }, f, h('button', { class: 'btn primary', onclick: async () => { if (!f.files[0]) return; const fd = new FormData(); fd.append('file', f.files[0], f.files[0].name); fd.append('tool', 'admin'); out.textContent = 'Uploading…';
+          try { const r = await fetch('/admin/api/upload', { method: 'POST', body: fd, credentials: 'same-origin' }), d = await r.json(); if (!r.ok) throw new Error(d.error || 'Upload failed'); out.replaceChildren('Link: ', h('code', {}, d.url), ' ', h('button', { class: 'btn sm', onclick: () => navigator.clipboard.writeText(d.url) }, 'Copy')); } catch (e) { out.textContent = e.message; } } }, 'Upload')), out); })(),
+      h('div', { class: 'row' }, h('button', { class: 'btn sm' + (VIEWS._ust !== 'all' ? ' primary' : ''), onclick: () => { VIEWS._ust = 'active'; load(); } }, 'Active'), h('button', { class: 'btn sm' + (VIEWS._ust === 'all' ? ' primary' : ''), onclick: () => { VIEWS._ust = 'all'; load(); } }, 'History'),
+        h('button', { class: 'btn sm danger', onclick: async () => { if (confirm('Delete ALL files on the server now?')) { await api('/uploads/purge', { method: 'POST', body: {} }); load(); } } }, 'Delete all files now'), h('button', { class: 'btn sm danger', onclick: async () => { if (confirm('Remove all deleted-file records from this history? This cannot be undone.')) { await api('/uploads/clear-history', { method: 'POST', body: {} }); load(); } } }, 'Clear history'), h('a', { class: 'btn sm', href: '/admin/api/export/uploads.csv' }, 'Export CSV')),
+      h('div', { class: 'card' }, h('p', { class: 'note' }, `The file itself is removed ${u.ttlHours} hour(s) after upload (uploads are made only from this panel). This record stays here until you delete it. Max ${u.maxMb} MB each.`),
+        table([{ t: 'File', f: r => r.name }, { t: 'Size', n: 1, f: r => bytes(r.size) }, { t: 'Tool', f: r => r.tool || '' }, { t: 'From', f: r => r.platform || '' }, { t: 'Uploaded', f: r => ago(r.created) }, { t: 'Status', f: r => r.deleted ? h('span', { class: 'tag' }, 'deleted: ' + r.deleted_reason) : h('span', { class: 'tag wait' }, left(r.expires)) }, { t: 'Downloads', n: 1, f: r => r.downloads },
+          { t: '', f: r => r.deleted ? '' : h('button', { class: 'btn sm danger', onclick: async () => { await api('/uploads/' + r.id, { method: 'DELETE' }); load(); } }, 'Delete') }], u.rows, 'No uploads.')));
+  },
+  async visitors() {
+    const v = await api('/visitors?days=' + days());
+    return h('div', {}, h('div', { class: 'grid' }, stat('Unique visitors', num(v.total), 'in period', 'g'), stat('New', num(v.newVisitors), 'first seen in period', 'g'), stat('Returning', num(v.returning), '', 'o')),
+      h('div', { class: 'two' }, breakdown('Platform', v.platforms), breakdown('Browser', v.browsers), breakdown('Operating system', v.os), breakdown('Device', v.devices), breakdown('Country', v.countries), breakdown('App version', v.versions), breakdown('Pages', v.pages.map(p => ({ name: p.name, visitors: p.visits })), 'name', 'visitors')),
+      h('div', { class: 'card' }, h('h3', {}, 'Daily visitors'), table([{ t: 'Day', f: r => r.day }, { t: 'Visitors', n: 1, f: r => num(r.visitors) }, { t: 'Visits', n: 1, f: r => num(r.visits) }], v.daily)),
+      h('p', { class: 'note' }, 'Visitors are counted by a random id stored on their device. IP addresses are never stored — only a one-way hash that changes every day.'));
+  },
+  async activity() {
+    const t = VIEWS._at || '', e = await api('/events?limit=100' + (t ? '&type=' + t : ''));
+    return h('div', {}, h('div', { class: 'row' }, ['', 'visit', 'tool_open', 'tool_run', 'error', 'share', 'download', 'install'].map(s => h('button', { class: 'btn sm' + (s === t ? ' primary' : ''), onclick: () => { VIEWS._at = s; load(); } }, s || 'all')), h('a', { class: 'btn sm', href: '/admin/api/export/events.csv' }, 'Export CSV')),
+      h('div', { class: 'card' }, table([{ t: 'When', f: r => ago(r.ts) }, { t: 'Event', f: r => h('span', { class: 'tag' + (r.type === 'error' ? ' bad' : '') }, r.type) }, { t: 'Tool', f: r => r.tool || '' }, { t: 'Platform', f: r => r.platform || '' }, { t: 'Result', f: r => r.ok == null ? '' : r.ok ? 'ok' : 'failed' }, { t: 'Time', n: 1, f: r => r.ms != null ? r.ms + ' ms' : '' }, { t: 'Detail', c: 'msg', f: r => r.msg || '' }, { t: 'Device', f: r => [r.browser, r.os].filter(Boolean).join(' / ') }], e.rows, 'No events yet.')));
+  },
+  async revenue() {
+    const r = await api('/revenue'); CUR = r.currency; const src = h('input', { placeholder: 'Source (AdSense, Pro plan…)', maxlength: 40 }), amt = h('input', { type: 'number', step: '0.01', placeholder: 'Amount' }), day = h('input', { type: 'date' }), note = h('input', { placeholder: 'Note (optional)' }), err = h('div', { class: 'err' });
+    return h('div', {}, h('div', { class: 'two' }, h('div', { class: 'card' }, h('h3', {}, 'Add earnings'), h('div', { class: 'row' }, src, amt, day, note, h('button', { class: 'btn primary', onclick: async () => { try { await api('/revenue', { method: 'POST', body: { source: src.value, amount: amt.value, day: day.value || undefined, note: note.value } }); load(); } catch (e) { err.textContent = e.message; } } }, 'Add')), err,
+      h('p', { class: 'note' }, 'Ad networks and manual payouts are entered here. Use a negative amount for refunds or costs.')),
+      h('div', { class: 'card' }, h('h3', {}, 'Automatic: Razorpay'), h('p', {}, r.webhook.razorpay ? 'Enabled. Add this webhook URL in your Razorpay dashboard (event: payment.captured):' : 'Not enabled. Set RAZORPAY_WEBHOOK_SECRET on the server, then add this webhook URL (event: payment.captured):'), h('code', {}, r.webhook.url))),
+      h('div', { class: 'two' }, h('div', { class: 'card' }, h('h3', {}, 'By source'), table([{ t: 'Source', f: x => x.source }, { t: 'Payments', n: 1, f: x => num(x.n) }, { t: 'Total', n: 1, f: x => money(x.total) }], r.bySource)), h('div', { class: 'card' }, h('h3', {}, 'By month'), table([{ t: 'Month', f: x => x.month }, { t: 'Payments', n: 1, f: x => num(x.n) }, { t: 'Total', n: 1, f: x => money(x.total) }], r.byMonth))),
+      h('div', { class: 'card' }, h('div', { class: 'row' }, h('h3', {}, 'Ledger'), h('a', { class: 'btn sm', href: '/admin/api/export/revenue.csv' }, 'Export CSV')), table([{ t: 'Date', f: x => x.day }, { t: 'Source', f: x => x.source }, { t: 'Amount', n: 1, f: x => money(x.amount) }, { t: 'Note', f: x => x.note || '' }, { t: 'Entry', f: x => x.ref ? 'auto' : 'manual' }, { t: '', f: x => h('button', { class: 'btn sm danger', onclick: async () => { if (confirm('Delete this entry?')) { await api('/revenue/' + x.id, { method: 'DELETE' }); load(); } } }, 'Delete') }], r.rows, 'No earnings recorded yet.')));
+  },
+  async settings() {
+    const s = await api('/settings'), cur = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Current password' }), nw = h('input', { type: 'password', autocomplete: 'new-password', placeholder: 'New password (10+ characters)' }), pm = h('div', { class: 'err' }), cc = h('input', { value: s.currency, maxlength: 3, size: 4 });
+    const sw = (label, key, desc) => h('div', { class: 'sw' }, h('span', {}, h('b', {}, label), h('div', { class: 'note' }, desc)), h('button', { class: 'btn sm' + (s[key] ? ' primary' : ''), onclick: async () => { await api('/settings', { method: 'POST', body: { [key]: !s[key] } }); load(); } }, s[key] ? 'On' : 'Off'));
+    return h('div', { class: 'two' }, h('div', { class: 'card' }, h('h3', {}, 'Website controls'), sw('Visitor tracking', 'trackingEnabled', 'Off = nothing is recorded, apps keep working.'), sw('Shared links (24-hour uploads)', 'uploadsEnabled', 'Off = users cannot upload anything to the server.'),
+      h('div', { class: 'sw' }, h('span', {}, h('b', {}, 'Currency'), h('div', { class: 'note' }, 'Three-letter code, for example INR or USD.')), cc, h('button', { class: 'btn sm', onclick: async () => { await api('/settings', { method: 'POST', body: { currency: cc.value.toUpperCase() } }); load(); } }, 'Save')),
+      h('div', { class: 'sw' }, h('span', {}, h('b', {}, 'Privacy notice version ' + s.noticeVersion), h('div', { class: 'note' }, 'Raise it to ask every user to read and accept the notice again.')), h('button', { class: 'btn sm', onclick: async () => { await api('/settings', { method: 'POST', body: { bumpNotice: true } }); load(); } }, 'Ask again')),
+      h('p', { class: 'note' }, `Fixed by server config: shared files deleted after ${s.fixed.uploadTtlHours} h, max ${s.fixed.uploadMaxMb} MB. ` + (s.fixed.autoPurge ? `Records auto-deleted after ${s.fixed.eventRetentionDays} days.` : 'Records are kept until you delete them.'))),
+      h('div', { class: 'card' }, h('h3', {}, 'Delete recorded data'), h('p', { class: 'note' }, 'All visitor, tool, error and activity records stay here until you delete them.'), (() => { const dd = h('input', { type: 'number', min: 0, value: 30, size: 4 }); return h('div', { class: 'row' }, 'Older than', dd, 'days', h('button', { class: 'btn danger', onclick: async () => { if (confirm('Delete activity records older than ' + dd.value + ' days? This cannot be undone.')) { const r = await api('/data/purge', { method: 'POST', body: { what: 'events', olderThanDays: dd.value } }); alert('Removed ' + r.removed + ' records.'); } } }, 'Delete'), h('button', { class: 'btn danger', onclick: async () => { if (confirm('Delete ALL activity records (visitors, tools, errors)? This cannot be undone.') && confirm('Really delete everything?')) { const r = await api('/data/purge', { method: 'POST', body: { what: 'events', olderThanDays: 0 } }); alert('Removed ' + r.removed + ' records.'); } } }, 'Delete all')); })(), h('h3', {}, 'Change admin password'), h('div', { class: 'row' }, cur, nw, h('button', { class: 'btn primary', onclick: async () => { try { await api('/password', { method: 'POST', body: { current: cur.value, next: nw.value } }); pm.textContent = 'Password changed.'; cur.value = nw.value = ''; } catch (e) { pm.textContent = e.message; } } }, 'Change')), pm));
+  },
+  async audit() { const a = await api('/audit'); return h('div', { class: 'card' }, h('h3', {}, 'Admin audit log'), table([{ t: 'When', f: r => when(r.ts) }, { t: 'Who', f: r => r.actor }, { t: 'Action', f: r => r.action }, { t: 'Detail', c: 'msg', f: r => r.detail }], a.rows)); }
+};
+const TITLES = { overview: 'Overview', tools: 'Tools used', errors: 'Error tracking', uploads: 'Server uploads', visitors: 'Visitors', activity: 'Live activity', revenue: 'Revenue', settings: 'Settings', audit: 'Audit log' };
+let page = location.hash.slice(1); if (!VIEWS[page]) page = 'overview';
+async function load() {
+  $('#title').textContent = TITLES[page]; $('#nav').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.p === page));
+  const v = $('#view'); try { const el = await VIEWS[page](); v.replaceChildren(el); } catch (e) { if (e.message !== 'auth') v.replaceChildren(h('div', { class: 'card err' }, e.message)); }
+}
+function showLogin() { $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); }
+async function boot() {
+  try { const me = await api('/me'); CUR = me.currency; $('#who').textContent = me.user; $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
+    $('#nav').replaceChildren(...Object.keys(TITLES).map(k => h('button', { 'data-p': k, onclick: () => { page = k; location.hash = k; load(); } }, TITLES[k]))); load();
+  } catch { showLogin(); }
+}
+$('#lf').addEventListener('submit', async e => { e.preventDefault(); $('#le').textContent = ''; try { await api('/login', { method: 'POST', body: { user: $('#lu').value, password: $('#lp').value } }); $('#lp').value = ''; boot(); } catch (x) { $('#le').textContent = x.message; } });
+$('#out').addEventListener('click', async () => { await api('/logout', { method: 'POST', body: {} }).catch(() => 0); showLogin(); });
+$('#ref').addEventListener('click', load); $('#days').addEventListener('change', load);
+setInterval(() => { if (page === 'overview' || page === 'activity') load(); }, 30000);
+boot();

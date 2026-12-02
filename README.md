@@ -71,3 +71,25 @@ Known limits: OCR languages other than English/Hindi download their data once fr
 - **Android:** `npm install`, `npx cap add android`, `npx cap sync android`, open `android/` in Android Studio, Build > Build APK.
 - **No local toolchain?** Push this folder to a GitHub repo and run the "Build PixelKit apps" workflow (Actions tab): it produces the Windows .exe, Linux AppImage, macOS .dmg and an Android .apk as downloads.
 - **Speed:** the page loads about 250 KB of scripts; PDF, Excel, Word and OCR libraries load only when a tool needs them (and quietly in the background), and the service worker keeps everything for offline use.
+
+## Website, admin panel and tracking (new)
+
+`server/` is a Node 22 + Express + SQLite backend that serves the website (`www/`), a separate **admin panel** at `/admin`, anonymous usage tracking, and an admin-only **file link tool** (files auto-deleted after 1 hour).
+
+```bash
+cd server && npm install
+ADMIN_PASSWORD='a-long-password' npm start     # http://localhost:8080  ·  admin: /admin
+npm test                                       # API tests (tracking, uploads, sweep, admin, webhook)
+```
+
+Admin panel: overview (visitors, active now, tool runs, errors, files on server, revenue), tools used, error tracking (grouped, resolve), server uploads (what is stored and when it is deleted), visitors (platform, browser, OS, device, country), live activity, revenue (manual + Razorpay webhook), settings, audit log, CSV export.
+
+Anonymous stats are on by default (users can switch them off in Settings > Privacy). Users have no upload or share feature; files never leave their device. Desktop and Android builds report to the same server when `www/config.js` `api` is set (CI: secret `PK_API`); with it empty they are fully offline.
+
+Deploy: `Dockerfile`, `render.yaml`, `fly.toml`. Details and Android layering: `docs/ARCHITECTURE.md`.
+
+## Apps and features (v1.1)
+* **Preview** any result (image zoom, PDF pages) before saving; **Save location** settings on every platform (desktop Save As/folder, Android Documents/PixelKit or share sheet, browser folder picker where supported).
+* **Recent files**, **pinned tools**, **Save all**, keyboard shortcuts, drag files anywhere, Open-with on desktop.
+* Desktop rebuilt with a secure main/preload/IPC structure: `docs/DESKTOP.md`. Android shell with bottom navigation, back-button handling, safe areas, adaptive icon: `docs/ANDROID.md`.
+* Sharing links exist only in the admin panel (Admin > Server uploads); users never see an upload or share option.

@@ -1,5 +1,8 @@
 node_modules/
 dist/
 android/
-*.log
+server/data/
+*.db
+*.db-*
+.env
 .DS_Store

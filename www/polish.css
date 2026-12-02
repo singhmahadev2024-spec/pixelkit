@@ -1,0 +1,69 @@
+/* PixelKit polish layer: typographic scale, quieter structure, focus, motion. Loaded last; only refines, never restructures.
+   Principles: one memorable element (the upload-size band), everything else calm. Hierarchy through weight and space, not boxes. */
+:root{
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;
+  --r-sm:8px;--r-md:12px;--r-lg:18px;
+  --t-sm:13px;--t-md:15px;--t-lg:18px;--t-xl:clamp(26px,3.4vw,38px);
+  --ease:cubic-bezier(.2,.7,.2,1);
+  --lift:0 1px 0 rgba(14,48,20,.04),0 6px 18px -12px rgba(14,48,20,.35)
+}
+body{font-feature-settings:'cv11','ss01';text-rendering:optimizeLegibility}
+h1,h2,h3{text-wrap:balance}
+p{text-wrap:pretty}.muted,.catintro,#tool-desc{max-width:62ch}
+/* header: solid, no glass */
+header{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none;padding:10px 20px}
+.tabs{background:transparent;border:0;padding:0;gap:4px}
+.tab{border-radius:var(--r-sm);padding:7px 14px;font-weight:600;opacity:1;color:var(--mut);transition:color .15s var(--ease),background-color .15s var(--ease)}
+.tab:hover{color:var(--ink);background:var(--sage)}
+.tab.on{background:var(--green);color:#fff;box-shadow:none}
+/* sidebar: paper, not a green slab; sentence-case groups; saffron marker on the active tool */
+aside{background:color-mix(in srgb,var(--sage) 38%,var(--bg));border-right:1px solid var(--line);padding:var(--s4) var(--s3)}
+aside h4{font:600 12.5px var(--sans);letter-spacing:0;text-transform:none;color:var(--mut);margin:var(--s5) var(--s3) var(--s2)}
+aside h4::first-letter{text-transform:uppercase}
+aside a,aside button{border-radius:var(--r-sm);transition:background-color .15s var(--ease)}
+aside .on,aside [aria-current=true],aside .active{background:var(--card);box-shadow:inset 3px 0 0 var(--saffron),var(--lift);font-weight:600}
+/* page titles */
+.catalog>h2,#tool-title{font-family:var(--serif);font-size:var(--t-xl);line-height:1.1;letter-spacing:-.025em;font-variation-settings:'opsz' 72;margin:0 0 var(--s3)}
+.catintro{font-size:var(--t-md);color:var(--mut);line-height:1.6;margin:0 0 var(--s5)}
+.cathead{font:600 var(--t-lg) var(--serif);letter-spacing:-.01em;margin:var(--s6) 0 var(--s3);padding-bottom:var(--s2);border-bottom:1px solid var(--line)}
+.cathead small{font:500 var(--t-sm) var(--sans);color:var(--mut);margin-left:var(--s2)}
+/* upload-size band: the one distinctive element */
+.sizeband{display:flex;align-items:center;gap:var(--s3) var(--s5);flex-wrap:wrap;margin:0 0 var(--s5);padding:var(--s4) var(--s5);border:1px solid var(--line);border-left:4px solid var(--saffron);border-radius:var(--r-md);background:var(--card)}
+.sizeband strong{font:600 var(--t-md) var(--serif);letter-spacing:-.005em}.sizeband small{display:block;font:400 var(--t-sm) var(--sans);color:var(--mut);margin-top:2px}
+.sizeband .sizes{display:flex;gap:var(--s2);flex-wrap:wrap}
+.sizechip{border:1px solid var(--box);background:var(--bg);color:var(--ink);border-radius:var(--r-sm);padding:8px 14px;font:600 var(--t-sm) var(--sans);font-variant-numeric:tabular-nums;cursor:pointer;min-height:40px;transition:border-color .15s var(--ease),background-color .15s var(--ease),color .15s var(--ease)}
+.sizechip:hover{border-color:var(--green);background:var(--green);color:#fff}
+.sizeband.intro .sizechip{animation:settle .5s var(--ease) both;animation-delay:calc(var(--i)*55ms)}
+@keyframes settle{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* cards: quiet, one hover cue */
+.cgrid{gap:var(--s4)}
+.tcard{border-radius:var(--r-md);padding:var(--s4) var(--s4) var(--s4);gap:6px;transition:border-color .15s var(--ease),box-shadow .15s var(--ease);box-shadow:none}
+.tcard:hover{transform:none;border-color:var(--green);box-shadow:var(--lift)}
+.tcard .ico{background:transparent;border:1px solid var(--line);color:var(--acc-d);border-radius:var(--r-sm);width:36px;height:36px;margin-bottom:var(--s2);transition:border-color .15s,color .15s,background-color .15s}
+.tcard:hover .ico{background:var(--green);color:#fff;border-color:var(--green)}
+.tcard b{font-size:var(--t-md);line-height:1.3}.tcard span{line-height:1.5}
+.fchip{border-radius:var(--r-sm);min-height:36px}
+/* tool page */
+#toolview{max-width:880px}
+.backlink{margin:var(--s2) 0 var(--s4);display:inline-block}
+.pinbtn{display:inline-flex;align-items:center;gap:6px;margin:0 0 var(--s3);border-radius:var(--r-sm);padding:5px 12px;font-size:var(--t-sm)}
+.drop{border-radius:var(--r-lg);border:1.5px dashed var(--box);transition:border-color .15s var(--ease),background-color .15s var(--ease)}
+.drop:hover,.drop:focus-visible{border-color:var(--saffron)}
+.noteline{background:transparent;border-left:3px solid var(--saffron);border-radius:0;padding:2px 0 2px var(--s4);text-align:left;max-width:62ch;margin:var(--s5) auto}
+.noteline b{display:none}
+.btn,button.primary,#run{border-radius:var(--r-sm)}
+#run{min-height:46px;padding-inline:var(--s6);font-weight:600}
+#run:disabled{opacity:1;background:var(--sage);color:var(--mut);border:1px dashed var(--box);cursor:not-allowed}
+/* focus: always visible, never colour-only */
+:focus-visible{outline:2px solid var(--saffron-d);outline-offset:2px;box-shadow:none}
+.drop:focus-visible{outline-offset:3px}
+/* status bar: whisper */
+#statusbar{background:var(--bg);font-size:12px}.sb-brand{font:600 12px var(--serif);color:var(--ink)}
+/* touch */
+@media (pointer:coarse){.tab,.sizechip,.fchip,aside a,aside button{min-height:44px}}
+@media (max-width:760px){
+  :root{--t-xl:28px}.sizeband{padding:var(--s3) var(--s4)}.sizeband .sizes{width:100%}.sizechip{flex:1 1 calc(50% - 8px);text-align:center}
+  .cgrid{gap:var(--s3)}.cathead{margin-top:var(--s5)}
+}
+/* reduced motion: no entrance, no transitions */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

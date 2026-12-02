@@ -1,0 +1,72 @@
+'use strict';
+const os = require('os'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pk-'));
+process.env.ADMIN_PASSWORD = 'test-password-123';
+process.env.RAZORPAY_WEBHOOK_SECRET = 'whsec';
+const test = require('node:test'), assert = require('node:assert/strict');
+const { app, sweepNow } = require('../index'); const D = require('../db');
+let base, srv, cookie = '';
+test.before(() => new Promise(r => { srv = app.listen(0, () => { base = 'http://127.0.0.1:' + srv.address().port; r(); }); }));
+test.after(() => srv.close());
+const j = async (p, o = {}) => { const r = await fetch(base + p, { ...o, headers: { 'content-type': 'application/json', cookie, ...(o.headers || {}) } }); let b; try { b = await r.clone().json(); } catch { b = null; } return { r, b }; };
+
+test('tracking accepts events and sanitizes errors', async () => {
+  const ev = [{ type: 'visit', path: '/' }, { type: 'tool_run', tool: 'compress-pdf', section: 'pdf', ok: 1, ms: 120, files: 1, bytes: 1000 }, { type: 'error', tool: 'merge', msg: 'fail for me@x.com at https://a.b/c?token=1' }, { type: 'bogus' }];
+  const { r, b } = await j('/api/track', { method: 'POST', body: JSON.stringify({ vid: 'v1', sid: 's1', platform: 'android', ver: '1.0', events: ev }) });
+  assert.equal(r.status, 200); assert.equal(b.stored, 3);
+  const e = D.get("SELECT msg FROM events WHERE type='error'"); assert.ok(!/me@x\.com|token=1/.test(e.msg), e.msg);
+});
+test('admin requires login', async () => {
+  assert.equal((await j('/admin/api/overview')).r.status, 401);
+  assert.equal((await j('/admin/api/login', { method: 'POST', body: JSON.stringify({ user: 'admin', password: 'nope' }) })).r.status, 401);
+  const { r } = await j('/admin/api/login', { method: 'POST', body: JSON.stringify({ user: 'admin', password: 'test-password-123' }) });
+  assert.equal(r.status, 200); cookie = r.headers.get('set-cookie').split(';')[0];
+});
+test('overview/tools/errors reflect tracked data', async () => {
+  const o = (await j('/admin/api/overview')).b; assert.ok(o.cards.visitorsToday >= 1); assert.ok(o.cards.runsToday >= 1);
+  const t = (await j('/admin/api/tools')).b; assert.equal(t.rows[0].tool, 'compress-pdf');
+  const e = (await j('/admin/api/errors')).b; assert.equal(e.rows.length, 1);
+  assert.ok((await j('/admin/api/errors/resolve', { method: 'POST', body: JSON.stringify({ fp: e.rows[0].fp, resolved: true }) })).b.ok);
+  assert.equal((await j('/admin/api/errors?status=open')).b.rows.length, 0);
+});
+let up;
+test('uploads are admin-only: public route gone, admin upload/expiry/delete work', async () => {
+  const mk = (type, n) => { const fd = new FormData(); fd.append('file', new Blob(['%PDF-1.4 hello'], { type }), n); return fd; };
+  assert.ok([404, 401].includes((await fetch(base + '/api/upload', { method: 'POST', body: mk('application/pdf', 'a.pdf') })).status), 'public upload must not exist');
+  assert.equal((await fetch(base + '/admin/api/upload', { method: 'POST', body: mk('application/pdf', 'a.pdf') })).status, 401);
+  const r = await fetch(base + '/admin/api/upload', { method: 'POST', headers: { cookie }, body: mk('application/pdf', 'a.pdf') }); up = await r.json();
+  assert.equal(r.status, 200); assert.ok(up.id && up.url && up.expires);
+  assert.ok(Math.abs(up.expires - Date.now() - 3600e3) < 60e3);
+  const d = await fetch(base + '/f/' + up.id + '/a.pdf'); assert.equal(d.status, 200); assert.equal(d.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal((await fetch(base + '/admin/api/upload', { method: 'POST', headers: { cookie }, body: mk('application/x-msdownload', 'a.exe') })).status >= 400, true);
+  D.run('UPDATE uploads SET expires=? WHERE id=?', Date.now() - 1000, up.id); sweepNow();
+  assert.equal((await fetch(base + '/f/' + up.id)).status, 410);
+  const u2 = await (await fetch(base + '/admin/api/upload', { method: 'POST', headers: { cookie }, body: mk('application/pdf', 'b.pdf') })).json();
+  assert.equal((await j('/admin/api/uploads/' + u2.id, { method: 'DELETE' })).b.ok, true);
+  const l = (await j('/admin/api/uploads?state=all')).b; assert.equal(l.totals.expired, 1); assert.equal(l.totals.by_admin, 1);
+});
+test('revenue: manual + signed webhook (idempotent)', async () => {
+  assert.ok((await j('/admin/api/revenue', { method: 'POST', body: JSON.stringify({ source: 'Ads', amount: 250 }) })).b.ok);
+  const body = JSON.stringify({ event: 'payment.captured', payload: { payment: { entity: { id: 'pay_1', amount: 49900, currency: 'INR', description: 'Pro' } } } });
+  const sig = crypto.createHmac('sha256', 'whsec').update(body).digest('hex');
+  const post = s => fetch(base + '/api/webhooks/razorpay', { method: 'POST', headers: { 'content-type': 'application/json', 'x-razorpay-signature': s }, body });
+  assert.equal((await post('bad')).status >= 400, true);
+  assert.equal((await post(sig)).status, 200); assert.equal((await post(sig)).status, 200);
+  const rv = (await j('/admin/api/revenue')).b; assert.equal(rv.rows.length, 2); assert.equal(rv.rows.reduce((a, x) => a + x.amount, 0), 749);
+});
+test('settings: tracking off stops collection; csv export safe', async () => {
+  await j('/admin/api/settings', { method: 'POST', body: JSON.stringify({ trackingEnabled: false }) });
+  const n = D.get('SELECT COUNT(*) c FROM events').c;
+  await j('/api/track', { method: 'POST', body: JSON.stringify({ vid: 'v2', events: [{ type: 'visit' }] }) });
+  assert.equal(D.get('SELECT COUNT(*) c FROM events').c, n);
+  await j('/admin/api/settings', { method: 'POST', body: JSON.stringify({ trackingEnabled: true }) });
+  const c = await fetch(base + '/admin/api/export/revenue.csv', { headers: { cookie } }); assert.match(await c.text(), /Ads/);
+  assert.equal((await fetch(base + '/admin/api/export/revenue.csv')).status, 401);
+});
+test('admin can purge recorded data; default TTL is 1 hour', async () => {
+  const cfg = require('../config'); assert.equal(cfg.uploadTtlHours, 1); assert.equal(cfg.eventRetentionDays, 0);
+  sweepNow(); assert.ok(D.get('SELECT COUNT(*) c FROM events').c > 0, 'sweep keeps admin records');
+  assert.equal((await j('/admin/api/uploads/clear-history', { method: 'POST', body: '{}' })).b.ok, true);
+  const r = (await j('/admin/api/data/purge', { method: 'POST', body: JSON.stringify({ what: 'events', olderThanDays: 0 }) })).b; assert.ok(r.removed > 0);
+  assert.equal(D.get('SELECT COUNT(*) c FROM events').c, 0);
+});

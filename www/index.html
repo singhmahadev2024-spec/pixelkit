@@ -4,13 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#FCF7EC">
-<title>PixelKit: Offline Image Toolkit</title>
+<title>PixelKit: Image & PDF Toolkit</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="fonts/theme-fonts.css">
 <link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="polish.css">
 <script>try{var t=localStorage.getItem("pk-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
@@ -19,7 +21,6 @@
   <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m14.31 8 5.74 9.94M9.69 8h11.48M7.38 12l5.74-9.94M9.69 16 3.95 6.06M14.31 16H2.83M16.62 12l-5.74 9.94"/></svg>PixelKit</h1>
   <div class="tabs"><button class="tab on" data-sec="img">Image tools</button><button class="tab" data-sec="pdf">PDF tools</button><button class="tab" data-sec="more">Quick tools</button><button class="tab" data-sec="suite">PDF suite</button></div>
   <span class="grow"></span>
-  <span id="net" class="pill">Online</span>
   <button id="install" type="button" hidden>Install app</button>
   <button id="theme" type="button" aria-label="Toggle light or dark theme" title="Light / dark"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg></button>
 </header>
@@ -63,7 +64,11 @@
     </div>
   </main>
 </div>
+<footer class="pk-foot"><button id="privacy" type="button" class="linkbtn">Privacy &amp; data</button></footer>
 <div id="toast" class="toast" role="status"></div>
+<script src="config.js"></script>
+<script src="track.js"></script>
+<script src="platform.js"></script>
 <script src="lib.js"></script>
 <script src="app.js"></script>
 <script src="crypto.js"></script>
@@ -73,5 +78,7 @@
 <script src="quick.js"></script>
 <script src="pdfplus.js"></script>
 <script src="suite.js"></script>
+<script src="preview.js"></script>
+<script src="shell.js"></script>
 </body>
 </html>

@@ -7,7 +7,7 @@ function loadLib(n) {
   return _libP[n] || (_libP[n] = new Promise((res, rej) => {
     const s = document.createElement('script'); s.src = LIBS[n];
     s.onload = () => { if (n === 'pdfjs') pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js'; res(); };
-    s.onerror = () => { delete _libP[n]; rej(new Error('Could not load ' + n + '. Check your connection once, then it works offline.')); };
+    s.onerror = () => { delete _libP[n]; rej(new Error('Could not load ' + n + '. Check your connection and try again.')); };
     document.head.append(s);
   }));
 }
@@ -134,7 +134,7 @@ const CTA = { compress: 'Compress Image', enlarge: 'Increase Size', resize: 'Res
   'p-compress': 'Compress PDF', 'p-enlarge': 'Increase PDF Size', 'p-merge': 'Merge PDF', 'p-split': 'Split PDF', 'p-delete': 'Delete Pages', 'p-reorder': 'Rearrange Pages', 'p-extract': 'Extract Pages', 'p-rotate': 'Rotate PDF', 'p-crop': 'Crop PDF', 'p-size': 'Change Page Size', 'p-nup': 'Create Sheets', 'p-jpg': 'Convert to Images', 'p-cropimg': 'Crop Image', 'p-text': 'Extract Text', 'p-bw': 'Convert PDF', 'p-unlock': 'Unlock PDF', 'p-text2pdf': 'Create PDF', 'p-text-add': 'Add Text', 'p-sign': 'Sign PDF', 'p-form': 'Fill Form', 'p-highlight': 'Highlight', 'p-redact': 'Redact', 'p-number': 'Add Numbers', 'p-watermark': 'Add Watermark', 'p-label': 'Crop Labels', 'p-word2pdf': 'Convert to PDF', 'p-xls2pdf': 'Convert to PDF', 'p-ppt2pdf': 'Convert to PDF', 'p-epub2pdf': 'Convert to PDF', 'p-2word': 'Convert to Word', 'p-2excel': 'Convert to Excel', 'p-2epub': 'Convert to EPUB', 'p-ocr': 'Run OCR', 'p-protect': 'Protect PDF', 'p-seal': 'Seal PDF', 'p-verify': 'Verify PDF', 'p-edit': 'Open Editor', 'p-pptview': 'Open Presentation' };
 const isDocSec = sec => sec === 'pdf' || sec === 'suite';
 const ctaFor = t => t.cta || CTA[t.id] || (isDocSec(t.section) ? 'Process PDF' : 'Process Image');
-const noteFor = t => t.noteText ? t.noteText : t.multi ? 'Add several files and use the arrows on each file to change their order.' : (isDocSec(t.section) ? 'You can add many PDF files at once. Everything stays on your device, even offline.' : 'You can process many images at once. Everything stays on your device, even offline.');
+const noteFor = t => t.noteText ? t.noteText : t.multi ? 'Add several files and use the arrows on each file to change their order.' : (isDocSec(t.section) ? 'You can add many PDF files at once. Everything stays on your device.' : 'You can process many images at once. Everything stays on your device.');
 const SIZE_PRESETS = [
   ['Custom', ''], ['Passport 35 x 45 mm', '35|45|mm'], ['Passport 2 x 2 in', '2|2|in'], ['Photo 3.5 x 4.5 cm', '3.5|4.5|cm'],
   ['Signature 6 x 2 cm', '6|2|cm'], ['Signature 50 x 20 mm', '50|20|mm'], ['Photo 3 x 4 in', '3|4|in'], ['Photo 4 x 6 in', '4|6|in'],
@@ -404,6 +404,7 @@ function selectTool(id) {
   if (S.tool.preview) { cropDefault(); drawCrop(); }
   S.results = []; renderResults();
   updateRunState();
+  window.PK && PK.open(S.tool.id, S.section);
 }
 function renderOptions() {
   const box = $('#options'); box.textContent = '';
@@ -560,7 +561,7 @@ async function run() {
   S.busy = true; updateRunState();
   S.results.forEach(r => r.url && URL.revokeObjectURL(r.url));
   S.results = []; renderResults();
-  const t = S.tool, o = { ...S.o }, bar = $('#bar'), t0 = performance.now();
+  const t = S.tool, o = { ...S.o }, bar = $('#bar'), t0 = performance.now(); let okRun = true, errMsg = '';
   try {
     await loadLibs(...libsFor(t));
     if (t.run) {
@@ -582,10 +583,11 @@ async function run() {
           const out = await t.one(c, oo, f);
           const blob = t.encode ? await t.encode(out, oo) : await encode(out, oo);
           S.results.push({ blob, name: baseName(f) + (t.suffix || '_' + t.id) + '.' + extOf(blob), before: f.size, w: out.width, h: out.height });
-        } catch (e) { console.error(e); S.results.push({ text: f.name + ': failed (' + (e.message || e) + ')' }); }
+        } catch (e) { console.error(e); okRun = false; errMsg = e.message || String(e); S.results.push({ text: f.name + ': failed (' + (e.message || e) + ')' }); }
       }
     }
-  } catch (e) { console.error(e); toast('Error: ' + (e.message || e)); }
+  } catch (e) { console.error(e); okRun = false; errMsg = e.message || String(e); toast('Error: ' + (e.message || e)); }
+  if (window.PK) { PK.run(t.id, S.section, okRun, performance.now() - t0, S.files.length, S.files.reduce((a, f) => a + f.size, 0)); if (!okRun) PK.error(errMsg, t.id); }
   bar.style.width = '100%'; setTimeout(() => bar.style.width = '0', 600);
   S.busy = false; updateRunState(); renderResults(((performance.now() - t0) / 1000).toFixed(1));
 }
@@ -605,25 +607,17 @@ function renderResults(secs) {
       isImg ? el('img', { src: r.url, alt: '' }) : el('div', { className: 'pdfico', textContent: (r.name.split('.').pop() || 'file').slice(0, 4).toUpperCase() }),
       el('div', { className: 'meta' }, el('b', { textContent: r.name }, r.before && r.blob.size < r.before ? el('span', { className: 'badge', textContent: '-' + Math.round((1 - r.blob.size / r.before) * 100) + '%' }) : ''),
         r.note ? el('small', { className: 'rnote', textContent: r.note }) : '', el('small', { textContent: `${r.w ? r.w + ' x ' + r.h + ' px · ' : ''}${r.before ? Lib.fmtSize(r.before) + ' → ' : ''}${Lib.fmtSize(r.blob.size)}` })),
-      el('a', { className: 'btn', href: r.url, download: r.name, textContent: nativeCap() ? 'Save / Share' : 'Download', onclick: e => { if (nativeCap()) { e.preventDefault(); saveBlob(r.blob, r.name); } } })));
+      el('div', { className: 'acts' },
+        el('button', { className: 'ghost', type: 'button', textContent: 'Preview', onclick: () => window.PKUI && PKUI.preview(r) }),
+        el('button', { className: 'btn', type: 'button', textContent: window.Platform && Platform.kind !== 'web' ? 'Save' : 'Download', onclick: e => window.PKUI && PKUI.save(r, e.currentTarget) }))));
+    r.card = box.lastElementChild;
   });
-}
-/* Native (Capacitor/Android) can't download blob links: write to cache and open the share sheet (Save to Files, Drive, WhatsApp...). */
-const nativeCap = () => { const C = window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.Filesystem && C.Plugins.Share ? C.Plugins : null; };
-async function saveBlob(blob, name) {
-  const P = nativeCap();
-  if (!P) { const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); return; }
-  try {
-    const buf = new Uint8Array(await blob.arrayBuffer()); let bin = ''; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode(...buf.subarray(i, i + 8192));
-    const w = await P.Filesystem.writeFile({ path: name, data: btoa(bin), directory: 'CACHE', recursive: true });
-    await P.Share.share({ title: name, files: [w.uri], dialogTitle: 'Save or share ' + name });
-  } catch (e) { if (!/cancel/i.test(e.message || '')) toast('Could not save: ' + (e.message || e)); }
 }
 async function downloadZip() {
   const items = S.results.filter(r => r.blob), seen = {};
   items.forEach(i => { const n = i.name; seen[n] = (seen[n] || 0) + 1; if (seen[n] > 1) i.zipName = n.replace(/(\.[^.]+)$/, `_${seen[n]}$1`); });
   const z = await Lib.makeZip(items.map(i => ({ name: i.zipName || i.name, blob: i.blob })));
-  const a = el('a', { href: URL.createObjectURL(z), download: 'pixelkit_results.zip' }); document.body.append(a); a.click(); a.remove();
+  const r = await Platform.save(z, 'pixelkit_results.zip', { tool: S.tool && S.tool.id }); if (r.ok) toast('Saved to ' + r.where);
 }
 
 /* ---------- boot ---------- */
@@ -656,6 +650,4 @@ $('#paste').onclick = async () => {
 $('#drop').addEventListener('drop', e => addFiles(e.dataTransfer.files));
 window.addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) addFiles(fs); });
 window.addEventListener('resize', () => S.tool?.preview && drawCrop());
-const net = () => { $('#net').textContent = navigator.onLine ? 'Online' : 'Offline'; $('#net').className = 'pill ' + (navigator.onLine ? '' : 'off'); };
-addEventListener('online', net); addEventListener('offline', net); net();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });

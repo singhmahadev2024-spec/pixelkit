@@ -1,0 +1,10 @@
+{
+  "name": "pixelkit-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PixelKit website server: serves the web app, anonymous usage tracking, 24-hour file sharing, admin API.",
+  "main": "index.js",
+  "engines": { "node": ">=22.5.0" },
+  "scripts": { "start": "node --disable-warning=ExperimentalWarning index.js", "test": "node --disable-warning=ExperimentalWarning test/api.test.js" },
+  "dependencies": { "compression": "^1.7.5", "express": "^4.21.2", "multer": "^2.0.2" }
+}

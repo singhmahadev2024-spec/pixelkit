@@ -1,0 +1,31 @@
+'use strict';
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const { DatabaseSync } = require('node:sqlite');
+const cfg = require('./config');
+fs.mkdirSync(path.join(cfg.dataDir, 'uploads'), { recursive: true });
+const db = new DatabaseSync(path.join(cfg.dataDir, 'pixelkit.db'));
+db.exec(`
+PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;
+CREATE TABLE IF NOT EXISTS events(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, day TEXT NOT NULL, vid TEXT, sid TEXT, platform TEXT, type TEXT NOT NULL,
+  tool TEXT, section TEXT, ok INTEGER, ms INTEGER, files INTEGER, bytes INTEGER, msg TEXT, fp TEXT, path TEXT,
+  browser TEXT, os TEXT, device TEXT, ver TEXT, country TEXT, ip_hash TEXT);
+CREATE INDEX IF NOT EXISTS ev_ts ON events(ts); CREATE INDEX IF NOT EXISTS ev_day ON events(day, type); CREATE INDEX IF NOT EXISTS ev_tool ON events(tool, type); CREATE INDEX IF NOT EXISTS ev_fp ON events(fp);
+CREATE TABLE IF NOT EXISTS uploads(
+  id TEXT PRIMARY KEY, name TEXT, mime TEXT, size INTEGER, created INTEGER, expires INTEGER, platform TEXT, vid TEXT, ip_hash TEXT, tool TEXT,
+  token_hash TEXT, downloads INTEGER DEFAULT 0, deleted INTEGER DEFAULT 0, deleted_at INTEGER, deleted_reason TEXT);
+CREATE INDEX IF NOT EXISTS up_exp ON uploads(deleted, expires);
+CREATE TABLE IF NOT EXISTS revenue(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, day TEXT NOT NULL, source TEXT NOT NULL, amount REAL NOT NULL, currency TEXT NOT NULL,
+  note TEXT, ref TEXT UNIQUE, created_by TEXT);
+CREATE TABLE IF NOT EXISTS error_status(fp TEXT PRIMARY KEY, resolved INTEGER DEFAULT 0, note TEXT, ts INTEGER);
+CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, actor TEXT, action TEXT, detail TEXT, ip_hash TEXT);
+`);
+const q = {};
+const stmt = sql => q[sql] || (q[sql] = db.prepare(sql));
+const all = (sql, ...a) => stmt(sql).all(...a), get = (sql, ...a) => stmt(sql).get(...a), run = (sql, ...a) => stmt(sql).run(...a);
+const tx = fn => { db.exec('BEGIN'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
+const getSetting = (k, d = null) => { const r = get('SELECT value FROM settings WHERE key=?', k); return r ? JSON.parse(r.value) : d; };
+const setSetting = (k, v) => run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', k, JSON.stringify(v));
+module.exports = { db, all, get, run, tx, getSetting, setSetting, crypto };
