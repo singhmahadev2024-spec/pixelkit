@@ -109,6 +109,28 @@ const Lib = (() => {
 
   const fmtSize = b => b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(2) + ' MB';
 
-  return { makeZip, buildPdf, jpegSetDpi, jpegGetDpi, toPx, fmtSize, crc32 };
+  /* Fit an encode under `target` bytes while keeping it looking good: shrink the picture only as far as needed to stay at a good JPEG
+     quality (qGood), then spend any spare room on quality. make(scale, q) -> Promise<Blob>. Returns { blob, scale, q, fit }. */
+  async function fitEncode(make, target, o = {}) {
+    const smax = o.smax || 1, smin = o.smin || .08, qGood = o.qGood || .78, qHi = o.qHi || .95, qLo = o.qLo || .12;
+    const tryIt = async (s, q) => { const b = await make(s, q); return { b, ok: b.size <= target }; };
+    const raiseQ = async (s, base) => {   // best quality that fits at this scale
+      let lo = base.q, hi = qHi, best = base;
+      for (let i = 0; i < 5 && hi - lo > .01; i++) { const mid = (lo + hi) / 2, r = await tryIt(s, mid); if (r.ok) { best = { b: r.b, q: mid }; lo = mid; } else hi = mid; }
+      return { blob: best.b, scale: s, q: best.q, fit: true };
+    };
+    let r = await tryIt(smax, qGood);
+    if (r.ok) return raiseQ(smax, { b: r.b, q: qGood });
+    let lo = smin, hi = smax, found = null;   // largest scale that fits at a good quality
+    for (let i = 0; i < 7 && hi - lo > .02; i++) { const mid = (lo + hi) / 2; r = await tryIt(mid, qGood); if (r.ok) { found = { s: mid, b: r.b }; lo = mid; } else hi = mid; }
+    if (found) return raiseQ(found.s, { b: found.b, q: qGood });
+    // even the smallest scale is too big at good quality: lower the quality at that scale as a last resort
+    let l = qLo, h = qGood, best = null;
+    for (let i = 0; i < 6; i++) { const mid = (l + h) / 2; r = await tryIt(smin, mid); if (r.ok) { best = { b: r.b, q: mid }; l = mid; } else h = mid; }
+    if (best) return { blob: best.b, scale: smin, q: best.q, fit: true };
+    const last = await make(smin, qLo); return { blob: last, scale: smin, q: qLo, fit: last.size <= target };
+  }
+
+  return { makeZip, buildPdf, jpegSetDpi, jpegGetDpi, toPx, fmtSize, crc32, fitEncode };
 })();
 if (typeof module !== 'undefined') module.exports = Lib;

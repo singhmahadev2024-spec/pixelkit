@@ -93,7 +93,3 @@ Deploy: `Dockerfile`, `render.yaml`, `fly.toml`. Details and Android layering: `
 * **Recent files**, **pinned tools**, **Save all**, keyboard shortcuts, drag files anywhere, Open-with on desktop.
 * Desktop rebuilt with a secure main/preload/IPC structure: `docs/DESKTOP.md`. Android shell with bottom navigation, back-button handling, safe areas, adaptive icon: `docs/ANDROID.md`.
 * Sharing links exist only in the admin panel (Admin > Server uploads); users never see an upload or share option.
-
-## License
-
-MIT. See [LICENSE](LICENSE).

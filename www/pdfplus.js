@@ -79,18 +79,14 @@ async function smartCompress(file, kb, prog = () => { }) {
     }
   } catch (e) { console.warn('image recompress failed', e); }
   // rasterise with an invisible text layer
-  const doc = await openJs(file), n = doc.numPages; let scale = 1.5, last = null;
-  for (let attempt = 0; attempt < 9; attempt++) {
-    const items = [];
-    for (let i = 1; i <= n; i++) { items.push(await renderWithText(doc, i, scale)); prog(.4 + attempt / 9 * .5 * i / n); await tick(); }
-    const b = await buildRasterPdf(items, .2);
-    if (b.size <= target) {
-      let lo = .2, hi = .92, bb = b;
-      for (let k = 0; k < 6; k++) { const mid = (lo + hi) / 2, t = await buildRasterPdf(items, mid); if (t.size <= target) { bb = t; lo = mid; } else hi = mid; }
-      return { blob: bb, note: 'Pages were re-drawn as images to reach this size; an invisible text layer keeps the text searchable.' };
-    }
-    last = b; scale *= .72;
-  }
+  const doc = await openJs(file), n = doc.numPages, MAXS = 2.4, full = [];
+  for (let i = 1; i <= n; i++) { full.push(await renderWithText(doc, i, MAXS)); prog(.4 + i / n * .3); await tick(); }
+  const cache = new Map(), at = s => { const k = s.toFixed(3); if (!cache.has(k)) cache.set(k, full.map(it => ({ ...it, c: s >= .999 ? it.c : resample(it.c, it.c.width * s, it.c.height * s) }))); return cache.get(k); };
+  // sharp first (about 170 dpi), shrink only as far as needed to keep a good JPEG quality
+  const fit = await Lib.fitEncode(async (sc, q) => { await tick(); return buildRasterPdf(at(sc), q); }, target, { smax: 1, smin: .12, qGood: .74, qHi: .93 });
+  prog(.95);
+  if (fit.fit) return { blob: fit.blob, note: 'Pages were re-drawn as images to reach this size; an invisible text layer keeps the text searchable.' };
+  let last = fit.blob;
   if (best && best.size < last.size) last = best;
   if (file.size < last.size) return { blob: file.slice(0, file.size, 'application/pdf'), note: `Could not reach ${kb} KB without making the file bigger; the original (${Lib.fmtSize(file.size)}) is already the smallest.` };
   return { blob: last, note: `Could not reach ${kb} KB; this is the smallest result (${Lib.fmtSize(last.size)}).` };

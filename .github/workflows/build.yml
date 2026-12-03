@@ -3,11 +3,6 @@ permissions:
   contents: write
 on:
   workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Release tag to create, e.g. v1.2.0 (leave empty to only build)'
-        required: false
-        default: ''
   push:
     tags: ['v*']
 jobs:
@@ -15,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-15-intel]
+        os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -63,7 +58,7 @@ jobs:
           name: PixelKit-android-apk
           path: android/app/build/outputs/apk/debug/*.apk
   release:
-    if: ${{ !cancelled() && (startsWith(github.ref, 'refs/tags/v') || inputs.tag != '') }}   # publish whatever built, even if one platform is slow or fails
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: [desktop, android]
     runs-on: ubuntu-latest
     steps:
@@ -71,8 +66,5 @@ jobs:
         with: { path: out, merge-multiple: true }
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.tag != '' && inputs.tag || github.ref_name }}
-          name: PixelKit ${{ inputs.tag != '' && inputs.tag || github.ref_name }}
-          target_commitish: ${{ github.sha }}
           files: out/*
           generate_release_notes: true

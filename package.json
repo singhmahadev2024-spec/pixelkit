@@ -1,6 +1,6 @@
 {
   "name": "pixelkit",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "PixelKit: offline image and PDF toolkit (web, desktop, Android)",
   "main": "desktop/main/index.js",
   "author": {

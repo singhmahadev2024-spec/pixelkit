@@ -90,23 +90,11 @@ async function withDpi(b, dpi) {
 }
 /** Encode under a size limit by binary-searching quality, then shrinking dimensions. */
 async function toTarget(c, kb, type) {
-  const target = kb * 1024;
-  let cur = type === 'image/jpeg' ? flatten(c) : c, last = null;
-  for (let step = 0; step < 14; step++) {
-    let b = await blobOf(cur, type, .04);
-    last = b;
-    if (b.size <= target) {
-      let lo = .04, hi = .97, best = b;
-      for (let i = 0; i < 7; i++) {
-        const mid = (lo + hi) / 2;
-        b = await blobOf(cur, type, mid);
-        if (b.size <= target) { best = b; lo = mid; } else hi = mid;
-      }
-      return best;
-    }
-    cur = resample(cur, cur.width * .85, cur.height * .85);
-  }
-  return last;
+  const target = kb * 1024, base = type === 'image/jpeg' ? flatten(c) : c, cache = new Map();
+  const at = s => { const k = s.toFixed(3); if (!cache.has(k)) cache.set(k, s >= .999 ? base : resample(base, base.width * s, base.height * s)); return cache.get(k); };
+  // keep the picture sharp: shrink pixels only as far as needed to stay at good quality, then use spare room for quality
+  const r = await Lib.fitEncode((s, q) => blobOf(at(s), type, q), target, { smax: 1, smin: .05, qGood: .8, qHi: .97 });
+  return r.blob;
 }
 async function encode(c, o) {
   let fmt = o.fmt || 'jpg';

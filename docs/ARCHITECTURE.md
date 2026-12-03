@@ -54,3 +54,15 @@ Rules the layers follow:
 3. Open `https://your-domain/admin/`, sign in, change the password.
 4. For the apps, set GitHub secret `PK_API=https://your-domain` and run **Build PixelKit apps**.
 5. Revenue: Razorpay → webhook `https://your-domain/api/webhooks/razorpay` (event `payment.captured`) with `RAZORPAY_WEBHOOK_SECRET`; other income (ads, donations) is added in Admin → Revenue.
+
+## Updates
+
+Every build reads the newest release from GitHub (`repo` in `www/config.js`); nothing else needs hosting.
+
+| Where | How it updates |
+|---|---|
+| Website / installed web app | The service worker re-checks hourly and on focus. A new deploy changes its cache name, so users see "A new version is ready — Reload". |
+| Desktop | `desktop/main/updater.js` asks GitHub 15 s after start and every 6 h, and shows the new version with a Download button (Help → Check for updates does it on demand). A private feed (`PIXELKIT_UPDATE_URL`) switches it to silent electron-updater installs. |
+| Android | `www/update.js` checks GitHub after start and from Settings → Check for updates, then offers the new APK. |
+
+To ship an update: bump `version` in `package.json`, push, then run the "Build PixelKit apps" workflow with a tag such as `v1.2.1`. `npm run gen-sw` stamps that version into `www/config.js`, which is what the apps compare against.

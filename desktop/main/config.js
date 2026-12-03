@@ -10,9 +10,9 @@ const MAX_OPEN_BYTES = 300 * 1024 * 1024, MAX_SAVE_BYTES = 2 * 1024 * 1024 * 102
 
 /** server the app reports to: env PIXELKIT_API, else www/config.js. Empty = fully offline. */
 function readConfig() {
-  let api = process.env.PIXELKIT_API || '', updateUrl = process.env.PIXELKIT_UPDATE_URL || '', version = '';
-  try { const t = fs.readFileSync(path.join(WWW, 'config.js'), 'utf8'); if (!api) api = (/api:\s*"([^"]*)"/.exec(t) || [])[1] || ''; if (!updateUrl) updateUrl = (/updateUrl:\s*"([^"]*)"/.exec(t) || [])[1] || ''; } catch { }
-  return { api: api.replace(/\/$/, ''), updateUrl, version };
+  let api = process.env.PIXELKIT_API || '', updateUrl = process.env.PIXELKIT_UPDATE_URL || '', version = '', repo = process.env.PIXELKIT_REPO || '';
+  try { const t = fs.readFileSync(path.join(WWW, 'config.js'), 'utf8'); if (!api) api = (/api:\s*"([^"]*)"/.exec(t) || [])[1] || ''; if (!updateUrl) updateUrl = (/updateUrl:\s*"([^"]*)"/.exec(t) || [])[1] || ''; if (!repo) repo = (/repo:\s*"([^"]*)"/.exec(t) || [])[1] || ''; } catch { }
+  return { api: api.replace(/\/$/, ''), updateUrl, version, repo };
 }
 /** strict CSP: no remote scripts, no eval. 'wasm-unsafe-eval' + blob workers are needed by OCR/PDF engines. */
 function csp(api) {

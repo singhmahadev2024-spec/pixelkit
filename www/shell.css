@@ -53,3 +53,11 @@ html[data-form=tablet] main{max-width:1000px;margin:0 auto}
 .pk-body .btn,.pk-acts .btn{background:var(--card);color:var(--ink);border:1px solid var(--line);font-weight:500}.pk-body .btn:hover,.pk-acts .btn:hover{border-color:var(--acc-d,#138808)}
 .pk-body .btn.primary{background:var(--acc-d,#138808);color:#fff;border-color:transparent}
 .pv-bar .btn{min-width:40px}
+
+/* update banner */
+.pk-update { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 90; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; max-width: min(560px, calc(100vw - 24px)); padding: 10px 12px 10px 14px; background: var(--pk-ink, #1c2a21); color: var(--pk-paper, #fcf7ec); border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.28); font-size: 14px; line-height: 1.35 }
+.pk-update span { flex: 1 1 200px }
+.pk-update-btn { min-height: 36px; padding: 0 12px; border: 1px solid rgba(252,247,236,.35); border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer }
+.pk-update-btn.primary { background: #138808; border-color: #138808; color: #fff; font-weight: 600 }
+.pk-update-btn:focus-visible { outline: 2px solid #ff9933; outline-offset: 2px }
+@media (max-width: 480px) { .pk-update { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); width: calc(100vw - 24px) } .pk-update span { flex-basis: 100% } .pk-update-btn { flex: 1 1 auto } }

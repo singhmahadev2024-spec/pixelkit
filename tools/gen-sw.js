@@ -7,3 +7,6 @@ let sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 sw = sw.replace(/const CACHE = .*?;/, `const CACHE = '${ver}';`).replace(/const FILES = \[[\s\S]*?\];/, 'const FILES = ' + JSON.stringify(['./'].concat(files)) + ';');
 fs.writeFileSync(path.join(root, 'sw.js'), sw);
 console.log('precache', files.length, 'files');
+// keep the version the apps compare against in step with package.json
+const pkgVer = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version, cfgPath = path.join(root, 'config.js');
+if (fs.existsSync(cfgPath)) fs.writeFileSync(cfgPath, fs.readFileSync(cfgPath, 'utf8').replace(/version:\s*"[^"]*"/, `version: "${pkgVer}"`));

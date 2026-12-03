@@ -26,6 +26,7 @@ function parseRanges(str, n) {
   }
   return out;
 }
+const resampleC = (c, s) => resample(c, c.width * s, c.height * s);
 async function renderPage(doc, n, scale) {
   const p = await doc.getPage(n), vp = p.getViewport({ scale }), base = p.getViewport({ scale: 1 });
   const c = mk(vp.width, vp.height), x = c.getContext('2d');
@@ -46,19 +47,12 @@ async function compressToKb(file, kb, prog = () => { }) {
   const target = kb * 1024;
   if (file.size <= target) return file.slice(0, file.size, 'application/pdf'); // already small enough
   const doc = await openJs(file), n = doc.numPages;
-  let scale = 1.6, last = null;
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const items = [];
-    for (let i = 1; i <= n; i++) { items.push(await renderPage(doc, i, scale)); prog(i / n); await tick(); }
-    let b = await pdfFromCanvases(items, .2);
-    if (b.size <= target) {
-      let lo = .2, hi = .92, best = b;
-      for (let k = 0; k < 6; k++) { const mid = (lo + hi) / 2, t = await pdfFromCanvases(items, mid); if (t.size <= target) { best = t; lo = mid; } else hi = mid; }
-      return best;
-    }
-    last = b; scale *= .72;
-  }
-  return last;
+  // render once at a sharp 2.4x (about 170 dpi), then scale down only as far as needed to keep a good JPEG quality
+  const MAXS = 2.4, full = [];
+  for (let i = 1; i <= n; i++) { full.push(await renderPage(doc, i, MAXS)); prog(i / n * .5); await tick(); }
+  const cache = new Map(), at = s => { const k = s.toFixed(3); if (!cache.has(k)) cache.set(k, full.map(it => ({ ...it, c: s >= .999 ? it.c : resampleC(it.c, s) }))); return cache.get(k); };
+  const r = await Lib.fitEncode(async (s, q) => { await tick(); return pdfFromCanvases(at(s), q); }, target, { smax: 1, smin: .12, qGood: .74, qHi: .93 });
+  return r.blob;
 }
 async function extractPages(src, idx) {
   const out = await PL.PDFDocument.create();

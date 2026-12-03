@@ -16,3 +16,20 @@ readFiles([path.join(tmp, 'p.PDF')]).then(l => { assert.equal(l[0].type, 'applic
   used.forEach(ch => assert.ok(handled.includes(ch), 'no handler for ' + ch)); handled.forEach(ch => assert.ok(used.includes(ch) || ch === 'pk:info' || ch === 'pk:checkUpdates', 'unused handler ' + ch));
   const pkg = require('../package.json'); assert.equal(pkg.main, 'desktop/main/index.js'); assert.ok(fs.existsSync(path.join(__dirname, '..', pkg.main)));
   console.log('desktop shell ok'); });
+
+// release checker
+{
+  const R = require('../desktop/main/releases');
+  const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exit(1); } };
+  ok(R.compareVersions('v1.2.1', '1.2.0') === 1 && R.compareVersions('1.2.0', 'v1.2.0') === 0 && R.compareVersions('1.10.0', '1.9.9') === 1 && R.compareVersions('1.0.0', '1.0.1') === -1, 'compareVersions');
+  const assets = [{ name: 'PixelKit.1.2.0.exe', browser_download_url: 'u1' }, { name: 'PixelKit.Setup.1.2.0.exe', browser_download_url: 'u2' }, { name: 'PixelKit-1.2.0.dmg', browser_download_url: 'u3' }, { name: 'PixelKit-1.2.0.AppImage', browser_download_url: 'u4' }, { name: 'app-debug.apk', browser_download_url: 'u5' }];
+  ok(R.pickAsset(assets, 'win32').url === 'u2' && R.pickAsset(assets, 'darwin').url === 'u3' && R.pickAsset(assets, 'linux').url === 'u4' && R.pickAsset(assets, 'android').url === 'u5' && R.pickAsset([], 'win32') === null, 'pickAsset');
+  (async () => {
+    const f = body => async () => body;
+    const rel = await R.latestRelease('a/b', async () => ({ ok: true, status: 200, json: async () => ({ tag_name: 'v1.3.0', html_url: 'p', body: 'notes', assets }) }), 'linux');
+    ok(rel.version === '1.3.0' && rel.asset.url === 'u4', 'latestRelease');
+    ok((await R.latestRelease('a/b', async () => ({ ok: false, status: 404 }), 'linux')) === null, '404 means no release');
+    let threw = false; try { await R.latestRelease('bad repo', async () => ({}), 'linux'); } catch { threw = true; } ok(threw, 'bad repo rejected');
+    console.log('release checker ok');
+  })();
+}
