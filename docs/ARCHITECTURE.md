@@ -1,4 +1,4 @@
-# Kaagzo architecture
+# Sutrapix architecture
 
 One codebase, three front ends, one optional server.
 
@@ -24,7 +24,7 @@ See also `docs/ANDROID.md` and `docs/DESKTOP.md`. Every front end talks to the O
 | Domain | `www/pdftools.js`, `converters.js`, `pdfplus.js`, `suite.js`, `quick.js`, `crypto.js`, `editor.js` | Every tool as a pure function `(files, options) → results`. Runs fully offline in the WebView. |
 | Platform adapters | `app.js` (`saveBlob`, `nativeCap`), `track.js` (`platform`) | The only code that knows about Android: Filesystem + Share plugins for saving, `Capacitor.isNativePlatform()` for the platform tag. |
 | Data / remote | `track.js`, `config.js` | Anonymous analytics queue (offline-safe). One base URL (`PK_CONFIG.api`). |
-| Shell | `capacitor.config.json`, `android/` (generated) | WebView host, permissions (none beyond default), app id `in.mitrastack.kaagzo`. |
+| Shell | `capacitor.config.json`, `android/` (generated) | WebView host, permissions (none beyond default), app id `in.mitrastack.sutrapix`. |
 
 Rules the layers follow:
 1. Domain code never touches the network or platform APIs. It can be tested in a plain browser (`npm test`).
@@ -52,7 +52,7 @@ Rules the layers follow:
 1. Deploy `Dockerfile` (Render: `render.yaml`, Fly: `fly.toml`) with a persistent disk on `/data`.
 2. Set `ADMIN_PASSWORD`, `PUBLIC_URL`, put HTTPS in front (Render/Fly do this).
 3. Open `https://your-domain/admin/`, sign in, change the password.
-4. For the apps, set GitHub secret `PK_API=https://your-domain` and run **Build Kaagzo apps**.
+4. For the apps, set GitHub secret `PK_API=https://your-domain` and run **Build Sutrapix apps**.
 5. Revenue: Razorpay → webhook `https://your-domain/api/webhooks/razorpay` (event `payment.captured`) with `RAZORPAY_WEBHOOK_SECRET`; other income (ads, donations) is added in Admin → Revenue.
 
 ## Updates
@@ -62,7 +62,7 @@ Every build reads the newest release from GitHub (`repo` in `www/config.js`); no
 | Where | How it updates |
 |---|---|
 | Website / installed web app | The service worker re-checks hourly and on focus. A new deploy changes its cache name, so users see "A new version is ready — Reload". |
-| Desktop | `desktop/main/updater.js` asks GitHub 15 s after start and every 6 h, and shows the new version with a Download button (Help → Check for updates does it on demand). A private feed (`KAAGZO_UPDATE_URL`) switches it to silent electron-updater installs. |
+| Desktop | `desktop/main/updater.js` asks GitHub 15 s after start and every 6 h, and shows the new version with a Download button (Help → Check for updates does it on demand). A private feed (`SUTRAPIX_UPDATE_URL`) switches it to silent electron-updater installs. |
 | Android | `www/update.js` checks GitHub after start and from Settings → Check for updates, then offers the new APK. |
 
-To ship an update: bump `version` in `package.json`, push, then run the "Build Kaagzo apps" workflow with a tag such as `v1.2.1`. `npm run gen-sw` stamps that version into `www/config.js`, which is what the apps compare against.
+To ship an update: bump `version` in `package.json`, push, then run the "Build Sutrapix apps" workflow with a tag such as `v1.2.1`. `npm run gen-sw` stamps that version into `www/config.js`, which is what the apps compare against.

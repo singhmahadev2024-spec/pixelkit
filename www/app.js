@@ -1,5 +1,5 @@
 'use strict';
-/* Kaagzo: offline image toolkit. Everything runs locally in the browser engine. */
+/* Sutrapix: offline image toolkit. Everything runs locally in the browser engine. */
 /* Heavy libraries load on demand (and quietly in the background once the page is idle); the service worker keeps them for offline use. */
 const LIBS = { pdflib: 'vendor/pdf-lib.min.js', pdfjs: 'vendor/pdf.min.js', jszip: 'vendor/jszip.min.js', mammoth: 'vendor/mammoth.browser.min.js', xlsx: 'vendor/xlsx.full.min.js', tesseract: 'vendor/tesseract.min.js' };
 const _libP = {};
@@ -605,7 +605,7 @@ async function downloadZip() {
   const items = S.results.filter(r => r.blob), seen = {};
   items.forEach(i => { const n = i.name; seen[n] = (seen[n] || 0) + 1; if (seen[n] > 1) i.zipName = n.replace(/(\.[^.]+)$/, `_${seen[n]}$1`); });
   const z = await Lib.makeZip(items.map(i => ({ name: i.zipName || i.name, blob: i.blob })));
-  const r = await Platform.save(z, 'kaagzo_results.zip', { tool: S.tool && S.tool.id }); if (r.ok) toast('Saved to ' + r.where);
+  const r = await Platform.save(z, 'sutrapix_results.zip', { tool: S.tool && S.tool.id }); if (r.ok) toast('Saved to ' + r.where);
 }
 
 /* ---------- boot ---------- */

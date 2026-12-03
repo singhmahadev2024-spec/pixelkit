@@ -1,7 +1,7 @@
 {
-  "name": "kaagzo",
-  "version": "1.3.0",
-  "description": "Kaagzo: offline image and PDF toolkit (web, desktop, Android)",
+  "name": "sutrapix",
+  "version": "1.3.1",
+  "description": "Sutrapix: offline image and PDF toolkit (web, desktop, Android)",
   "main": "desktop/main/index.js",
   "author": {
     "name": "MitraStack.in",
@@ -24,8 +24,8 @@
     "android:setup": "node tools/android-setup.js"
   },
   "build": {
-    "appId": "in.mitrastack.kaagzo",
-    "productName": "Kaagzo",
+    "appId": "in.mitrastack.sutrapix",
+    "productName": "Sutrapix",
     "files": [
       "desktop/**/*",
       "www/**/*",

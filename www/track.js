@@ -1,4 +1,4 @@
-/* Kaagzo anonymous usage stats client.
+/* Sutrapix anonymous usage stats client.
    - Anonymous stats are on by default (no prompt); a user can turn them off in Privacy & data.
    - Only: which tool was opened/run, how long it took, platform, app version, scrubbed error text. Never files, names or contents.
    - Events queue in localStorage while offline and flush when back online.

@@ -1,4 +1,4 @@
-/* Keeps Kaagzo current.
+/* Keeps Sutrapix current.
    - Website / installed web app: the service worker fetches new versions in the background; we tell you when one is ready.
    - Android: looks for a newer release on GitHub and offers the new APK.
    - Desktop: the app checks for itself (see desktop/main/updater.js); this file only adds the "Check now" button. */
@@ -19,9 +19,9 @@
 
   /* ---------- website: service worker ---------- */
   let reg = null, hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller), shown = false;
-  function webReady() { if (shown) return; shown = true; banner('A new version of Kaagzo is ready.', [{ label: 'Reload now', primary: true, run: () => location.reload() }, { label: 'Later' }]); }
+  function webReady() { if (shown) return; shown = true; banner('A new version of Sutrapix is ready.', [{ label: 'Reload now', primary: true, run: () => location.reload() }, { label: 'Later' }]); }
   async function webCheck(manual) {
-    if (!('serviceWorker' in navigator)) { if (manual) say('This browser keeps Kaagzo current automatically.'); return 'none'; }
+    if (!('serviceWorker' in navigator)) { if (manual) say('This browser keeps Sutrapix current automatically.'); return 'none'; }
     try {
       reg = reg || await navigator.serviceWorker.getRegistration(); if (!reg) { if (manual) say('You are using the latest version.'); return 'latest'; }
       await reg.update();
@@ -48,7 +48,7 @@
       if (!newer(ver, cur)) { if (manual) say('You are using the latest version (' + cur + ').'); return 'latest'; }
       if (!manual && LS('pk-skip-ver') === ver) return 'skipped';
       const apk = (j.assets || []).find(a => /\.apk$/i.test(a.name)), url = apk ? apk.browser_download_url : j.html_url;
-      banner('Kaagzo ' + ver + ' is available (you have ' + cur + ').', [{ label: apk ? 'Download update' : 'Open release', primary: true, run: () => window.open(url, '_system') }, { label: 'Skip', run: () => LS('pk-skip-ver', ver) }, { label: 'Later' }]);
+      banner('Sutrapix ' + ver + ' is available (you have ' + cur + ').', [{ label: apk ? 'Download update' : 'Open release', primary: true, run: () => window.open(url, '_system') }, { label: 'Skip', run: () => LS('pk-skip-ver', ver) }, { label: 'Later' }]);
       return 'available';
     } catch { if (manual) say('Could not check for updates. Check your internet connection.'); return 'error'; }
   }

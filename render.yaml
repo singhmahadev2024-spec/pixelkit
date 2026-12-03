@@ -1,11 +1,11 @@
 # Render.com blueprint: one web service with a persistent disk for the database and the 24-hour uploads.
 services:
   - type: web
-    name: kaagzo
+    name: sutrapix
     runtime: docker
     plan: starter            # a disk needs a paid instance
     healthCheckPath: /api/health
-    disk: { name: kaagzo-data, mountPath: /data, sizeGB: 5 }
+    disk: { name: sutrapix-data, mountPath: /data, sizeGB: 5 }
     envVars:
       - { key: ADMIN_PASSWORD, sync: false }        # set in the dashboard
       - { key: SESSION_SECRET, generateValue: true }

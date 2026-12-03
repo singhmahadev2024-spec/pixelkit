@@ -1,6 +1,6 @@
-# Kaagzo for Android (phone + tablet)
+# Sutrapix for Android (phone + tablet)
 
-Kaagzo Android is a **Capacitor** app: a native Android shell (WebView host, plugins, manifest, icons) around the same offline web app used on the website and desktop. The tools run fully offline on the device.
+Sutrapix Android is a **Capacitor** app: a native Android shell (WebView host, plugins, manifest, icons) around the same offline web app used on the website and desktop. The tools run fully offline on the device.
 
 ## Layers
 
@@ -17,7 +17,7 @@ Kaagzo Android is a **Capacitor** app: a native Android shell (WebView host, plu
 * **Bottom navigation** (Images, PDF, Quick, Suite, Settings) on phones, sheet-style dialogs, 44 px touch targets, no text-selection or pull-to-refresh glitches.
 * **Safe areas** (notch, gesture bar), status-bar colour that follows light/dark theme, splash screen, haptic tap on save.
 * **Preview** for every result (image zoom, PDF pages) before saving.
-* **Save location**: *Documents/Kaagzo* (Settings) or the **share sheet** (Save to Files, Drive, WhatsApp...). If Android refuses direct folder access on a device, Kaagzo automatically falls back to the share sheet, so a file is never lost.
+* **Save location**: *Documents/Sutrapix* (Settings) or the **share sheet** (Save to Files, Drive, WhatsApp...). If Android refuses direct folder access on a device, Sutrapix automatically falls back to the share sheet, so a file is never lost.
 * Adaptive launcher icon, `allowBackup=false`, no cleartext traffic, keyboard resizes the page.
 
 ## Build
@@ -29,16 +29,16 @@ cd android && ./gradlew assembleDebug      # APK: app/build/outputs/apk/debug/
 CI (`.github/workflows/build.yml`) does the same on every run and uploads the APK. Set the GitHub secret `PK_API` to your live server so the app reports to your admin panel.
 
 ### Release for Google Play
-1. Create an upload key: `keytool -genkey -v -keystore kaagzo.jks -alias kaagzo -keyalg RSA -keysize 2048 -validity 10000`.
+1. Create an upload key: `keytool -genkey -v -keystore sutrapix.jks -alias sutrapix -keyalg RSA -keysize 2048 -validity 10000`.
 2. Add signing config to `android/app/build.gradle`, then `./gradlew bundleRelease` (an `.aab`).
 3. Keep `android/` out of git; `tools/android-setup.js` re-applies all customisation after `cap add android`.
 
 ## Test checklist (on a real phone and a tablet)
-- [ ] Compress an image, press **Preview**, then **Save**: file appears in Documents/Kaagzo (or the share sheet opens).
+- [ ] Compress an image, press **Preview**, then **Save**: file appears in Documents/Sutrapix (or the share sheet opens).
 - [ ] Back button: preview closes, then tool closes, then app exits.
 - [ ] Airplane mode: every tool still works.
 - [ ] Rotate the tablet: layout adapts, no horizontal scroll.
 - [ ] Settings > Save location: switch between folder and share sheet.
 
 ## Not included yet
-A fully native Kotlin/Compose UI, "Share to Kaagzo" / "Open with" intents (needs a native intent plugin), and Play Store signing. These were not built or tested here because the build sandbox has no Android SDK.
+A fully native Kotlin/Compose UI, "Share to Sutrapix" / "Open with" intents (needs a native intent plugin), and Play Store signing. These were not built or tested here because the build sandbox has no Android SDK.

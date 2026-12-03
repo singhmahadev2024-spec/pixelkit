@@ -1,6 +1,6 @@
 {
-  "name": "Kaagzo: Image & PDF Toolkit",
-  "short_name": "Kaagzo",
+  "name": "Sutrapix: Image & PDF Toolkit",
+  "short_name": "Sutrapix",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#FCF7EC",

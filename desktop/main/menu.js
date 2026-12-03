@@ -11,7 +11,7 @@ module.exports = function buildMenu({ app, getWindow, config, updater, openFiles
     { label: 'Tools', submenu: [{ label: 'Image tools', accelerator: 'CmdOrCtrl+1', click: send('go:img') }, { label: 'PDF tools', accelerator: 'CmdOrCtrl+2', click: send('go:pdf') }, { label: 'Quick tools', accelerator: 'CmdOrCtrl+3', click: send('go:more') }, { label: 'PDF suite', accelerator: 'CmdOrCtrl+4', click: send('go:suite') }] },
     { label: 'View', submenu: [{ role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { type: 'separator' }, { role: 'togglefullscreen' }, ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' }, { role: 'reload' }])] },
     { role: 'windowMenu' },
-    { label: 'Help', submenu: [{ label: 'Privacy', click: send('privacy') }, { label: 'Check for updates…', click: () => updater.check(true) }, ...(api ? [{ type: 'separator' }, { label: 'Open website', click: () => shell.openExternal(api + '/') }, { label: 'Admin panel (opens in browser)', click: () => shell.openExternal(api + '/admin/') }] : []), { type: 'separator' }, { label: 'About Kaagzo ' + app.getVersion(), enabled: false }] }
+    { label: 'Help', submenu: [{ label: 'Privacy', click: send('privacy') }, { label: 'Check for updates…', click: () => updater.check(true) }, ...(api ? [{ type: 'separator' }, { label: 'Open website', click: () => shell.openExternal(api + '/') }, { label: 'Admin panel (opens in browser)', click: () => shell.openExternal(api + '/admin/') }] : []), { type: 'separator' }, { label: 'About Sutrapix ' + app.getVersion(), enabled: false }] }
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(t));
 };

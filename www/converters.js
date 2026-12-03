@@ -465,11 +465,11 @@ addC({
     });
   }
 });
-const SEAL = '%KAAGZO-SEAL ';
+const SEAL = '%SUTRAPIX-SEAL ';
 const latin1Str = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode(...u8.subarray(i, i + 8192)); return s; };
 const sealDigest = (body, meta, pass) => { const m = Crypt.concat(body, new TextEncoder().encode(meta)); return Crypt.hex(pass ? Crypt.hmacSha256(new TextEncoder().encode(pass), m) : Crypt.sha256(m)); };
 addC({
-  id: 'p-seal', group: 'Protect', name: 'Seal PDF (tamper-evident)', desc: 'Stamp a hidden seal with signer, reason, time and a hash. Anyone with Kaagzo can check later whether the file changed.',
+  id: 'p-seal', group: 'Protect', name: 'Seal PDF (tamper-evident)', desc: 'Stamp a hidden seal with signer, reason, time and a hash. Anyone with Sutrapix can check later whether the file changed.',
   fields: [{ k: 'signer', label: 'Signer name', type: 'text', def: '' }, { k: 'reason', label: 'Reason (optional)', type: 'text', def: 'Approved' },
     { k: 'pass', label: 'Passphrase (optional; makes forgery impossible without it)', type: 'password', def: '' }, note('This is a tamper seal, not a certificate-based digital signature. It proves the file has not changed since sealing.')],
   async run(files, o, prog) {
@@ -482,13 +482,13 @@ addC({
   }
 });
 addC({
-  id: 'p-verify', group: 'Protect', name: 'Verify sealed / signed PDF', desc: 'Check a Kaagzo seal (signer, time, unchanged?) and detect certificate signatures inside any PDF.',
+  id: 'p-verify', group: 'Protect', name: 'Verify sealed / signed PDF', desc: 'Check a Sutrapix seal (signer, time, unchanged?) and detect certificate signatures inside any PDF.',
   fields: [{ k: 'pass', label: 'Passphrase (only if the seal used one)', type: 'password', def: '' }, note('Certificate-based signatures (Adobe, DSC and similar) are detected and counted, but their certificates are not validated here. Signatures from other tools such as Pi7 cannot be verified.')],
   async run(files, o, prog) {
     return each(files, prog, async f => {
       const u8 = new Uint8Array(await f.arrayBuffer()), s = latin1Str(u8), at = s.lastIndexOf('\n' + SEAL), sigs = (s.match(/\/ByteRange\s*\[/g) || []).length;
       let msg = f.name + '\n';
-      if (at < 0) msg += 'No Kaagzo seal found.'; else {
+      if (at < 0) msg += 'No Sutrapix seal found.'; else {
         try {
           const end = s.indexOf('\n', at + 1 + SEAL.length), j = JSON.parse(atob(s.slice(at + 1 + SEAL.length, end < 0 ? undefined : end).trim()).replace(/[\u0080-￿]/g, c => c)), m = JSON.parse(j.meta);
           const ok = sealDigest(u8.subarray(0, at), j.meta, o.pass) === j.d;

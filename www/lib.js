@@ -1,5 +1,5 @@
 'use strict';
-/* Kaagzo core helpers: pure functions, no DOM needed (testable in Node). */
+/* Sutrapix core helpers: pure functions, no DOM needed (testable in Node). */
 const Lib = (() => {
   const crcT = (() => {
     const t = new Uint32Array(256);
