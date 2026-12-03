@@ -60,7 +60,7 @@ function tileSheet(photo, o) {
 async function encodeQ(c, o) {
   let fmt = o.fmt || 'jpg'; if (c.alpha && fmt === 'jpg') fmt = 'png';
   const kb = +o.kb || 0, kmin = +o.kbmin || 0; let blob;
-  if (kb > 0) blob = await toTarget(c, kb, fmt === 'png' ? 'image/jpeg' : MIME[fmt]);
+  if (kb > 0) blob = await toTarget(c, kb, fmt === 'png' ? 'image/jpeg' : MIME[fmt], o.pri);
   else blob = await blobOf(fmt === 'jpg' ? flatten(c, o.bg || '#ffffff') : c, MIME[fmt], (+o.q || 92) / 100);
   if (kmin > 0 && blob.type === 'image/jpeg' && blob.size < kmin * 1024) blob = new Blob([blob, new Uint8Array(Math.ceil(kmin * 1024 + 64 - blob.size))], { type: 'image/jpeg' });
   return withDpi(blob, +o.dpi);
@@ -87,7 +87,7 @@ function sizeTool(c) {
   if (c.gray !== undefined) f.push({ k: 'gray', label: 'Convert to grayscale', type: 'checkbox', def: c.gray });
   if (c.kinds) f.push({ k: 'kbmin', label: 'Minimum size (KB)', type: 'number', def: c.kinds[0][2].min, min: 0, row: 'kbr' }, { k: 'kbmax', label: 'Maximum size (KB)', type: 'number', def: c.kinds[0][2].max, min: 1, row: 'kbr' });
   else { f.push({ ...F.kb, def: c.kb || 0 }); if (c.kbMin !== undefined) f.push({ k: 'kbmin', label: 'Minimum size (KB, pads the file up)', type: 'number', def: c.kbMin, min: 0 }); }
-  f.push(F.fmt(c.fmt || 'jpg'), F.q, { ...F.dpi, def: c.dpi || '' });
+  f.push(F.pri, F.fmt(c.fmt || 'jpg'), F.q, { ...F.dpi, def: c.dpi || '' });
   if (c.sheet) f.push({ k: 'sheet', label: 'Print sheet (several copies on one page)', type: 'select', def: 'none', options: [['none', 'Single photo'], ['4x6', '4 x 6 in sheet'], ['a4', 'A4 sheet'], ['5x7', '5 x 7 in sheet']] }, { k: 'border', label: 'Thin cut-guide border', type: 'checkbox', def: true, hide: o => o.sheet === 'none' });
   return addQ({
     id: c.id, group: c.group, name: c.name, desc: c.desc, cta: c.cta || 'Convert Image', suffix: c.suffix || '_' + c.id.replace(/^q-/, ''), noteText: c.noteText, fields: f, encode: encodeQ,

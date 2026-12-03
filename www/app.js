@@ -89,11 +89,12 @@ async function withDpi(b, dpi) {
   return new Blob([arr], { type: 'image/jpeg' });
 }
 /** Encode under a size limit by binary-searching quality, then shrinking dimensions. */
-async function toTarget(c, kb, type) {
+const PRI = { sharp: { qGood: .86, smin: .05 }, bal: { qGood: .68, smin: .05 }, dims: { qGood: .32, smin: .2 } };
+async function toTarget(c, kb, type, pri) {
   const target = kb * 1024, base = type === 'image/jpeg' ? flatten(c) : c, cache = new Map();
   const at = s => { const k = s.toFixed(3); if (!cache.has(k)) cache.set(k, s >= .999 ? base : resample(base, base.width * s, base.height * s)); return cache.get(k); };
   // keep the picture sharp: shrink pixels only as far as needed to stay at good quality, then use spare room for quality
-  const r = await Lib.fitEncode((s, q) => blobOf(at(s), type, q), target, { smax: 1, smin: .05, qGood: .8, qHi: .97 });
+  const r = await Lib.fitEncode((s, q) => blobOf(at(s), type, q), target, { smax: 1, qHi: .97, ...(PRI[pri] || PRI.bal) });
   return r.blob;
 }
 async function encode(c, o) {
@@ -101,7 +102,7 @@ async function encode(c, o) {
   if (c.alpha && fmt === 'jpg') fmt = 'png';
   if (+o.kb > 0) {
     const type = fmt === 'png' ? 'image/jpeg' : MIME[fmt];
-    return withDpi(await toTarget(c, +o.kb, type), +o.dpi);
+    return withDpi(await toTarget(c, +o.kb, type, o.pri), +o.dpi);
   }
   const src = fmt === 'jpg' ? flatten(c, o.bg || '#ffffff') : c;
   return withDpi(await blobOf(src, MIME[fmt], (+o.q || 92) / 100), +o.dpi);
@@ -113,10 +114,11 @@ const F = {
   fmt: (def = 'jpg') => ({ k: 'fmt', label: 'Output:', type: 'radio', def, options: (def === 'auto' ? [['auto', 'Same as input']] : []).concat([['jpg', 'JPG'], ['png', 'PNG'], ['webp', 'WebP']]) }),
   q: { k: 'q', label: 'Quality', type: 'range', adv: true, min: 30, max: 100, def: 92, hide: o => +o.kb > 0 || o.fmt === 'png' },
   kb: { k: 'kb', label: 'Compress Image To Specific Size (Ex. 100kb)', type: 'kbtoggle', def: 0, min: 1 },
+  pri: { k: 'pri', label: 'When the size is tight', type: 'select', def: 'bal', hide: o => !(+o.kb > 0), options: [['bal', 'Balanced (recommended)'], ['sharp', 'Keep it sharp (smaller picture)'], ['dims', 'Keep the pixel size (softer)']] },
   dpi: { k: 'dpi', label: 'Set DPI (JPG, blank = keep)', type: 'number', adv: true, def: '', min: 0 },
   bg: { k: 'bg', label: 'Background colour', type: 'color', adv: true, def: '#ffffff' }
 };
-const outFields = (fmt = 'jpg') => [F.kb, F.fmt(fmt), F.q, F.dpi];
+const outFields = (fmt = 'jpg') => [F.kb, F.pri, F.fmt(fmt), F.q, F.dpi];
 
 const CTA = { compress: 'Compress Image', enlarge: 'Increase Size', resize: 'Resize Image', passport: 'Make Photo', crop: 'Crop Image', rotate: 'Apply', adjust: 'Apply Effect', text: 'Add Text', border: 'Add Border', convert: 'Convert Image', pdf: 'Create PDF', join: 'Join Images', info: 'Check Image', 'i-ocr': 'Read Text',
   'p-compress': 'Compress PDF', 'p-enlarge': 'Increase PDF Size', 'p-merge': 'Merge PDF', 'p-split': 'Split PDF', 'p-delete': 'Delete Pages', 'p-reorder': 'Rearrange Pages', 'p-extract': 'Extract Pages', 'p-rotate': 'Rotate PDF', 'p-crop': 'Crop PDF', 'p-size': 'Change Page Size', 'p-nup': 'Create Sheets', 'p-jpg': 'Convert to Images', 'p-cropimg': 'Crop Image', 'p-text': 'Extract Text', 'p-bw': 'Convert PDF', 'p-unlock': 'Unlock PDF', 'p-text2pdf': 'Create PDF', 'p-text-add': 'Add Text', 'p-sign': 'Sign PDF', 'p-form': 'Fill Form', 'p-highlight': 'Highlight', 'p-redact': 'Redact', 'p-number': 'Add Numbers', 'p-watermark': 'Add Watermark', 'p-label': 'Crop Labels', 'p-word2pdf': 'Convert to PDF', 'p-xls2pdf': 'Convert to PDF', 'p-ppt2pdf': 'Convert to PDF', 'p-epub2pdf': 'Convert to PDF', 'p-2word': 'Convert to Word', 'p-2excel': 'Convert to Excel', 'p-2epub': 'Convert to EPUB', 'p-ocr': 'Run OCR', 'p-protect': 'Protect PDF', 'p-seal': 'Seal PDF', 'p-verify': 'Verify PDF', 'p-edit': 'Open Editor', 'p-pptview': 'Open Presentation' };
@@ -135,7 +137,7 @@ const presetField = { k: 'preset', label: 'Preset size', type: 'select', adv: tr
 const TOOLS = [
   {
     id: 'compress', group: 'Size', name: 'Compress to KB', desc: 'Shrink images to an exact maximum size (e.g. 50 KB for forms).',
-    fields: [{ k: 'kb', label: 'Target size (KB)', type: 'number', def: 50, min: 1 }, F.fmt('jpg'), F.dpi],
+    fields: [{ k: 'kb', label: 'Target size (KB)', type: 'number', def: 50, min: 1 }, { ...F.pri, hide: null }, F.fmt('jpg'), F.dpi],
     async one(c) { return c; }
   },
   {
