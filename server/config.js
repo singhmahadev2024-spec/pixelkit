@@ -15,7 +15,7 @@ module.exports = {
   eventRetentionDays: num(env.EVENT_RETENTION_DAYS, 0),
   trustProxy: env.TRUST_PROXY || '0',
   razorpaySecret: env.RAZORPAY_WEBHOOK_SECRET || '',
-  siteName: env.SITE_NAME || 'PixelKit',
+  siteName: env.SITE_NAME || 'Kaagzo',
   currency: env.CURRENCY || 'INR',
   publicUrl: (env.PUBLIC_URL || '').replace(/\/$/, '')
 };

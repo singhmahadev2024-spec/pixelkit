@@ -54,6 +54,11 @@ html[data-form=tablet] main{max-width:1000px;margin:0 auto}
 .pk-body .btn.primary{background:var(--acc-d,#138808);color:#fff;border-color:transparent}
 .pv-bar .btn{min-width:40px}
 
+/* credit */
+.pk-foot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 18px }
+.pk-credit { font-size: 13px; opacity: .8 }
+.pk-credit a { color: inherit; font-weight: 600; text-underline-offset: 3px }
+
 /* update banner */
 .pk-update { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 90; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; max-width: min(560px, calc(100vw - 24px)); padding: 10px 12px 10px 14px; background: var(--pk-ink, #1c2a21); color: var(--pk-paper, #fcf7ec); border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.28); font-size: 14px; line-height: 1.35 }
 .pk-update span { flex: 1 1 200px }

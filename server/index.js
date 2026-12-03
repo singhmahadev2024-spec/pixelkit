@@ -23,6 +23,6 @@ app.use((err, req, res, next) => { console.error(err); res.status(500).json({ er
 const sweepNow = () => { try { const n = P.sweep(); if (n) console.log(`[sweep] removed ${n} expired file(s)`); } catch (e) { console.error('[sweep]', e); } };
 if (require.main === module) {
   sweepNow(); setInterval(sweepNow, 60e3).unref();
-  app.listen(cfg.port, () => console.log(`PixelKit server on http://localhost:${cfg.port}   admin: /admin   data: ${cfg.dataDir}`));
+  app.listen(cfg.port, () => console.log(`Kaagzo server on http://localhost:${cfg.port}   admin: /admin   data: ${cfg.dataDir}`));
 }
 module.exports = { app, sweepNow };

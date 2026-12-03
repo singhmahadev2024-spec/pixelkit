@@ -1,5 +1,5 @@
 'use strict';
-/* Finds the newest PixelKit release on GitHub and the right download for this computer. Pure functions + one network call, so it is easy to test. */
+/* Finds the newest Kaagzo release on GitHub and the right download for this computer. Pure functions + one network call, so it is easy to test. */
 const num = v => String(v || '').replace(/^v/i, '').split(/[.\-+]/).slice(0, 3).map(x => parseInt(x, 10) || 0);
 /** > 0 when a is newer than b ("v1.2.1" vs "1.2.0"). */
 function compareVersions(a, b) { const x = num(a), y = num(b); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; }

@@ -1,5 +1,5 @@
-# Fly.io:  fly launch --no-deploy --copy-config && fly volumes create pixelkit_data --size 3 && fly secrets set ADMIN_PASSWORD=... && fly deploy
-app = "pixelkit"
+# Fly.io:  fly launch --no-deploy --copy-config && fly volumes create kaagzo_data --size 3 && fly secrets set ADMIN_PASSWORD=... && fly deploy
+app = "kaagzo"
 primary_region = "bom"
 [build]
   dockerfile = "Dockerfile"
@@ -8,7 +8,7 @@ primary_region = "bom"
   DATA_DIR = "/data"
   TRUST_PROXY = "1"
 [mounts]
-  source = "pixelkit_data"
+  source = "kaagzo_data"
   destination = "/data"
 [http_service]
   internal_port = 8080

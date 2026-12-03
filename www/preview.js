@@ -37,7 +37,7 @@
       } else if (isTxt) {
         blob.text().then(t => body.replaceChildren(h('pre', { class: 'pv-txt' }, t.slice(0, 200000) + (t.length > 200000 ? '\n… (preview truncated)' : ''))));
       } else {
-        body.append(h('div', { class: 'pv-none' }, h('b', {}, name), h('p', {}, 'This file type cannot be previewed inside PixelKit. Save it and open it in the matching app.'), saveBtn ? h('button', { class: 'btn primary', type: 'button', onclick: () => onSave() }, 'Save file') : null));
+        body.append(h('div', { class: 'pv-none' }, h('b', {}, name), h('p', {}, 'This file type cannot be previewed inside Kaagzo. Save it and open it in the matching app.'), saveBtn ? h('button', { class: 'btn primary', type: 'button', onclick: () => onSave() }, 'Save file') : null));
       }
       return m;
     },

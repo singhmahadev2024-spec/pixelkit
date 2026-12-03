@@ -1,4 +1,4 @@
-name: Build PixelKit apps
+name: Build Kaagzo apps
 permissions:
   contents: write
 on:
@@ -32,7 +32,7 @@ jobs:
       - run: npx electron-builder --publish never
       - uses: actions/upload-artifact@v4
         with:
-          name: PixelKit-${{ matrix.os }}
+          name: Kaagzo-${{ matrix.os }}
           path: |
             dist/*.exe
             dist/*.AppImage
@@ -60,7 +60,7 @@ jobs:
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: PixelKit-android-apk
+          name: Kaagzo-android-apk
           path: android/app/build/outputs/apk/debug/*.apk
   release:
     if: ${{ !cancelled() && (startsWith(github.ref, 'refs/tags/v') || inputs.tag != '') }}   # publish whatever built, even if one platform is slow or fails
@@ -72,7 +72,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag != '' && inputs.tag || github.ref_name }}
-          name: PixelKit ${{ inputs.tag != '' && inputs.tag || github.ref_name }}
+          name: Kaagzo ${{ inputs.tag != '' && inputs.tag || github.ref_name }}
           target_commitish: ${{ github.sha }}
           files: out/*
           generate_release_notes: true

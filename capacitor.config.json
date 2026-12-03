@@ -1,6 +1,6 @@
 {
-  "appId": "com.pixelkit.app",
-  "appName": "PixelKit",
+  "appId": "in.mitrastack.kaagzo",
+  "appName": "Kaagzo",
   "webDir": "www",
   "server": {
     "androidScheme": "https"

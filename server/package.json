@@ -1,8 +1,8 @@
 {
-  "name": "pixelkit-server",
+  "name": "kaagzo-server",
   "version": "1.0.0",
   "private": true,
-  "description": "PixelKit website server: serves the web app, anonymous usage tracking, 24-hour file sharing, admin API.",
+  "description": "Kaagzo website server: serves the web app, anonymous usage tracking, 24-hour file sharing, admin API.",
   "main": "index.js",
   "engines": { "node": ">=22.5.0" },
   "scripts": { "start": "node --disable-warning=ExperimentalWarning index.js", "test": "node --disable-warning=ExperimentalWarning test/api.test.js" },

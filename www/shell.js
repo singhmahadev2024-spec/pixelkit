@@ -28,27 +28,27 @@
 
   /* ---------- settings ---------- */
   function openSettings() {
-    const s = P.settings.get(), body = h('div', { class: 'pk-form' }), modes = { ask: 'Ask me every time (Save As…)', folder: P.kind === 'android' ? 'Save to Documents/PixelKit' : 'Always save to my chosen folder', downloads: P.kind === 'desktop' ? 'Downloads/PixelKit' : 'Browser downloads folder' };
+    const s = P.settings.get(), body = h('div', { class: 'pk-form' }), modes = { ask: 'Ask me every time (Save As…)', folder: P.kind === 'android' ? 'Save to Documents/Kaagzo' : 'Always save to my chosen folder', downloads: P.kind === 'desktop' ? 'Downloads/Kaagzo' : 'Browser downloads folder' };
     if (P.kind === 'android') modes.ask = 'Choose each time (share sheet: Drive, Files, WhatsApp…)';
     const m = Modal.open({ title: 'Settings', body, wide: true });
     const draw = () => { const c = P.settings.get(); body.replaceChildren(
       h('section', {}, h('h3', {}, 'Where files are saved'), P.caps.saveModes.map(k => h('label', { class: 'pk-radio' }, h('input', { type: 'radio', name: 'sm', value: k, checked: c.saveMode === k ? '' : null, onchange: () => { P.settings.set({ saveMode: k }); draw(); refresh(); } }), h('span', {}, modes[k]))),
         h('p', { class: 'pk-note' }, 'Now: ', h('b', {}, P.saveLabel())),
         P.caps.chooseFolder ? h('div', { class: 'pk-row' }, h('button', { class: 'btn', type: 'button', onclick: async () => { const p = await P.chooseFolder(); if (p) { draw(); refresh(); say('Save folder: ' + p); } } }, P.kind === 'desktop' ? 'Choose folder…' : 'Choose folder…'), P.kind === 'desktop' && c.saveDir ? h('code', {}, c.saveDir) : null) : null,
-        P.kind === 'android' ? h('p', { class: 'pk-note' }, 'Files go to your phone’s Documents/PixelKit folder. If Android refuses storage access, PixelKit opens the share sheet so nothing is lost.') : null,
+        P.kind === 'android' ? h('p', { class: 'pk-note' }, 'Files go to your phone’s Documents/Kaagzo folder. If Android refuses storage access, Kaagzo opens the share sheet so nothing is lost.') : null,
         P.kind === 'web' && !P.caps.chooseFolder ? h('p', { class: 'pk-note' }, 'This browser saves to its normal downloads folder. Chrome and Edge can also pick a folder.') : null),
       h('section', {}, h('h3', {}, 'Appearance'), h('div', { class: 'pk-row' }, ['auto', 'light', 'dark'].map(t => h('button', { class: 'btn sm' + ((LS('pk-theme') || 'auto') === t ? ' primary' : ''), type: 'button', onclick: () => { if (t === 'auto') { try { localStorage.removeItem('pk-theme'); } catch { } delete document.documentElement.dataset.theme; } else { LS('pk-theme', t); document.documentElement.dataset.theme = t; } draw(); } }, t[0].toUpperCase() + t.slice(1))))),
       h('section', {}, h('h3', {}, 'Privacy'), h('button', { class: 'btn', type: 'button', onclick: () => window.PK && PK.privacy() }, 'Anonymous stats…'), h('p', { class: 'pk-note' }, 'Your files are processed on this device and never uploaded.')),
       h('section', {}, h('h3', {}, 'Shortcuts'), h('p', { class: 'pk-note' }, P.kind === 'android' ? 'Back button: closes a dialog, then returns to the tool list.' : 'Ctrl/⌘+O open files · Ctrl/⌘+S save results · Ctrl/⌘+K search · Ctrl/⌘+, settings · Ctrl/⌘+H history · Esc close')),
       h('section', {}, h('h3', {}, 'Updates'), h('p', { class: 'pk-note' }, 'Version ', h('b', {}, P.version()), ' · ', window.PKUpdate ? window.PKUpdate.mode : 'Automatic', ' · checked automatically'), h('div', { class: 'pk-row' }, h('button', { class: 'btn', type: 'button', onclick: async e => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Checking…'; try { await (window.PKUpdate ? PKUpdate.check(true) : 0); } finally { b.disabled = false; b.textContent = 'Check for updates'; } } }, 'Check for updates'))),
-      h('section', {}, h('h3', {}, 'About'), h('p', { class: 'pk-note' }, 'PixelKit ' + P.version() + ' · ' + ({ desktop: 'Desktop app', android: P.isTablet() ? 'Android tablet app' : 'Android app', web: 'Website' }[P.kind]) + ''))); };
+      h('section', {}, h('h3', {}, 'About'), h('p', { class: 'pk-note' }, 'Kaagzo ' + P.version() + ' · ' + ({ desktop: 'Desktop app', android: P.isTablet() ? 'Android tablet app' : 'Android app', web: 'Website' }[P.kind]) + ''), h('p', { class: 'pk-note' }, 'Designed and developed by ', h('a', { href: 'https://mitrastack.in', target: '_blank', rel: 'noopener', onclick: e => { if (P.kind === 'desktop' && window.pkDesktop) { e.preventDefault(); pkDesktop.openExternal('https://mitrastack.in'); } } }, 'MitraStack.in')))); };
     draw();
   }
 
   /* ---------- history ---------- */
   function openHistory() {
     const list = P.history.list(), body = h('div', { class: 'pk-hist' });
-    const m = Modal.open({ title: 'Recent files', sub: 'Names only. Files are never stored by PixelKit.', body, wide: true, actions: [list.length ? h('button', { class: 'btn sm', type: 'button', onclick: () => { P.history.clear(); m.close(); say('History cleared'); } }, 'Clear') : null] });
+    const m = Modal.open({ title: 'Recent files', sub: 'Names only. Files are never stored by Kaagzo.', body, wide: true, actions: [list.length ? h('button', { class: 'btn sm', type: 'button', onclick: () => { P.history.clear(); m.close(); say('History cleared'); } }, 'Clear') : null] });
     body.append(list.length ? h('ul', {}, list.map(x => h('li', {}, h('div', {}, h('b', {}, x.name), h('small', {}, fmt(x.size) + ' · ' + ago(x.t) + (x.where ? ' · ' + x.where : ''))), x.path && P.caps.reveal ? h('button', { class: 'btn sm', type: 'button', onclick: () => P.reveal(x.path) }, 'Show in folder') : null))) : h('p', { class: 'empty' }, 'Nothing saved yet.'));
   }
 
@@ -58,7 +58,7 @@
   const clock = h('button', { id: 'hist', type: 'button', 'aria-label': 'Recent files', title: 'Recent files (Ctrl+H)', onclick: openHistory }, h('span', { 'aria-hidden': 'true' }, '⏲'));
   const th = $$('#theme'); if (th) { th.before(clock, gear); } else hdr.append(clock, gear);
 
-  const sb = h('footer', { id: 'statusbar' }, h('span', { class: 'sb-brand' }, 'PixelKit'), h('span', { class: 'sb-sp' }), h('button', { id: 'sb-save', class: 'linkbtn', type: 'button', onclick: openSettings }), h('span', { class: 'sb-v' }, 'v' + P.version()));
+  const sb = h('footer', { id: 'statusbar' }, h('span', { class: 'sb-brand' }, 'Kaagzo'), h('span', { class: 'sb-sp' }), h('button', { id: 'sb-save', class: 'linkbtn', type: 'button', onclick: openSettings }), h('span', { class: 'sb-v' }, 'v' + P.version()));
   document.body.append(sb);
   const refresh = () => { const t = 'Saves to: ' + P.saveLabel(); $$('#sb-save').textContent = t; const c = $$('#save-chip'); if (c) c.textContent = t + ' · Change'; };
   (P.ready || Promise.resolve()).then(refresh);

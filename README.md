@@ -1,4 +1,4 @@
-# PixelKit: offline image toolkit (Desktop + Android)
+# Kaagzo: offline image toolkit (Desktop + Android)
 
 One codebase (`www/`), no dependencies, no server, no uploads. Everything is processed on the device, so it works with or without internet.
 
@@ -58,7 +58,7 @@ New engine pieces (`www/pdfplus.js`):
 - Word to PDF also reads .odt, .rtf and legacy .doc (text only).
 - Editor: add links, delete pages, add blank pages.
 
-Known limits: OCR languages other than English/Hindi download their data once from the internet; label detection is best-effort, so check the first page; "Verify signed PDF" checks PixelKit seals, not Pi7 signatures; Unlock re-draws pages (text stays searchable); legacy .doc gives plain text.
+Known limits: OCR languages other than English/Hindi download their data once from the internet; label detection is best-effort, so check the first page; "Verify signed PDF" checks Kaagzo seals, not Pi7 signatures; Unlock re-draws pages (text stays searchable); legacy .doc gives plain text.
 
 ## Design ("Darkroom & Paper", RGB green + saffron)
 
@@ -66,10 +66,10 @@ Known limits: OCR languages other than English/Hindi download their data once fr
 
 ## Running and building
 
-- **Web (online + offline):** host the `www` folder (or `pixelkit-web.zip`) on any static HTTPS host. First visit saves the app; after that it works offline and can be installed (Install button, Chrome/Edge/Android). See `HOSTING.txt` in the web zip. Locally: `npm run serve`.
+- **Web (online + offline):** host the `www` folder (or `kaagzo-web.zip`) on any static HTTPS host. First visit saves the app; after that it works offline and can be installed (Install button, Chrome/Edge/Android). See `HOSTING.txt` in the web zip. Locally: `npm run serve`.
 - **Desktop (Windows / Mac / Linux):** `npm install`, then `npm start` to run, or `npm run dist:win|dist:mac|dist:linux` to make installers (needs internet once to fetch Electron).
 - **Android:** `npm install`, `npx cap add android`, `npx cap sync android`, open `android/` in Android Studio, Build > Build APK.
-- **No local toolchain?** Push this folder to a GitHub repo and run the "Build PixelKit apps" workflow (Actions tab): it produces the Windows .exe, Linux AppImage, macOS .dmg and an Android .apk as downloads.
+- **No local toolchain?** Push this folder to a GitHub repo and run the "Build Kaagzo apps" workflow (Actions tab): it produces the Windows .exe, Linux AppImage, macOS .dmg and an Android .apk as downloads.
 - **Speed:** the page loads about 250 KB of scripts; PDF, Excel, Word and OCR libraries load only when a tool needs them (and quietly in the background), and the service worker keeps everything for offline use.
 
 ## Website, admin panel and tracking (new)
@@ -89,7 +89,7 @@ Anonymous stats are on by default (users can switch them off in Settings > Priva
 Deploy: `Dockerfile`, `render.yaml`, `fly.toml`. Details and Android layering: `docs/ARCHITECTURE.md`.
 
 ## Apps and features (v1.1)
-* **Preview** any result (image zoom, PDF pages) before saving; **Save location** settings on every platform (desktop Save As/folder, Android Documents/PixelKit or share sheet, browser folder picker where supported).
+* **Preview** any result (image zoom, PDF pages) before saving; **Save location** settings on every platform (desktop Save As/folder, Android Documents/Kaagzo or share sheet, browser folder picker where supported).
 * **Recent files**, **pinned tools**, **Save all**, keyboard shortcuts, drag files anywhere, Open-with on desktop.
 * Desktop rebuilt with a secure main/preload/IPC structure: `docs/DESKTOP.md`. Android shell with bottom navigation, back-button handling, safe areas, adaptive icon: `docs/ANDROID.md`.
 * Sharing links exist only in the admin panel (Admin > Server uploads); users never see an upload or share option.
@@ -97,3 +97,6 @@ Deploy: `Dockerfile`, `render.yaml`, `fly.toml`. Details and Android layering: `
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+---
+Designed and developed by [MitraStack.in](https://mitrastack.in).

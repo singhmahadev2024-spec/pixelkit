@@ -24,17 +24,17 @@
 
   /* ---------- adapters: each returns { ok, where, path?, canceled? } ---------- */
   const Desktop = {
-    label: () => st.saveMode === 'folder' && st.saveDir ? st.saveDir : st.saveMode === 'downloads' ? 'Downloads/PixelKit' : 'Ask every time',
+    label: () => st.saveMode === 'folder' && st.saveDir ? st.saveDir : st.saveMode === 'downloads' ? 'Downloads/Kaagzo' : 'Ask every time',
     async save(blob, name) { const r = await D.save(name, await u8(blob), { mode: st.saveMode, dir: st.saveDir }); if (r.canceled) return { ok: false, canceled: true }; return { ok: true, path: r.path, where: r.path }; },
     async chooseFolder() { const p = await D.chooseFolder(); if (p) { st.saveDir = p; st.saveMode = 'folder'; persist(); } return p; },
     reveal: p => D.reveal(p), canReveal: true
   };
   const Android = {
-    label: () => st.saveMode === 'folder' ? 'Documents/PixelKit' : 'Choose each time (share sheet)',
+    label: () => st.saveMode === 'folder' ? 'Documents/Kaagzo' : 'Choose each time (share sheet)',
     async save(blob, name) {
       const F = plug('Filesystem'), Sh = plug('Share'); if (!F) return Web.save(blob, name);
       if (st.saveMode === 'folder') {
-        try { try { await F.requestPermissions(); } catch { } let nm = name; try { await F.stat({ path: 'PixelKit/' + nm, directory: 'DOCUMENTS' }); nm = unique(name); } catch { } const w = await F.writeFile({ path: 'PixelKit/' + nm, data: await b64(blob), directory: 'DOCUMENTS', recursive: true }); return { ok: true, path: 'Documents/PixelKit/' + nm, where: 'Documents/PixelKit/' + name, uri: w.uri }; }
+        try { try { await F.requestPermissions(); } catch { } let nm = name; try { await F.stat({ path: 'Kaagzo/' + nm, directory: 'DOCUMENTS' }); nm = unique(name); } catch { } const w = await F.writeFile({ path: 'Kaagzo/' + nm, data: await b64(blob), directory: 'DOCUMENTS', recursive: true }); return { ok: true, path: 'Documents/Kaagzo/' + nm, where: 'Documents/Kaagzo/' + name, uri: w.uri }; }
         catch (e) { st.folderBlocked = true; /* Android refused direct Documents access: use the share sheet so the file is never lost */ }
       }
       if (!Sh) return { ok: false };

@@ -144,7 +144,7 @@ addS(alias('p-redact', 's-redact', G.edit, 'PDF Redactor', 'Black out text or im
 addS(alias('p-watermark', 's-wm', G.edit, 'PDF Watermark', 'Stamp text or an image across your pages.'));
 addS(alias('p-bw', 's-contrast', G.edit, 'PDF Contrast Editor', 'Brighten faded scans, sharpen dim text, or make a PDF grayscale.', { mode: 'fix' }));
 addS(alias('p-bw', 's-bw', G.edit, 'PDF to Black and White', 'Grayscale or pure black and white, all pages or some, text still selectable.', { mode: 'bw' }));
-addS(alias('p-verify', 's-verify', G.edit, 'Verify Signed PDF', 'Check who sealed a PixelKit signed PDF, when, and whether it changed since.'));
+addS(alias('p-verify', 's-verify', G.edit, 'Verify Signed PDF', 'Check who sealed a Kaagzo signed PDF, when, and whether it changed since.'));
 addS(alias('p-edit', 's-classic', G.edit, 'Edit PDF (Classic Version)', 'The simpler editor with the tools in a left-hand column.', {}, { opt: { classic: true } }));
 addS(alias('p-reorder', 's-reorder', G.org, 'Rearrange PDF Pages', 'Put the pages of a PDF in a new order, then save.'));
 addS(alias('p-delete', 's-delete', G.org, 'Delete PDF Pages', 'Delete the pages you do not need from a PDF.'));

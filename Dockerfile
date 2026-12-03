@@ -1,4 +1,4 @@
-# PixelKit website + API + admin panel in one container. Needs Node 22.5+ (built-in SQLite).
+# Kaagzo website + API + admin panel in one container. Needs Node 22.5+ (built-in SQLite).
 FROM node:22-alpine
 WORKDIR /app
 COPY server/package*.json server/

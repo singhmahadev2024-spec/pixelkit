@@ -1,4 +1,4 @@
-/* PixelKit polish layer: typographic scale, quieter structure, focus, motion. Loaded last; only refines, never restructures.
+/* Kaagzo polish layer: typographic scale, quieter structure, focus, motion. Loaded last; only refines, never restructures.
    Principles: one memorable element (the upload-size band), everything else calm. Hierarchy through weight and space, not boxes. */
 :root{
   --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;

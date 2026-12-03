@@ -6,7 +6,7 @@ const { ORIGIN, WWW, csp } = require('./config');
 module.exports = function createMainWindow({ store, config }) {
   const b = store.get('bounds', { width: 1280, height: 820 });
   const win = new BrowserWindow({
-    ...b, minWidth: 480, minHeight: 520, title: 'PixelKit', show: false, backgroundColor: '#FCF7EC', icon: path.join(WWW, 'icon-512.png'),
+    ...b, minWidth: 480, minHeight: 520, title: 'Kaagzo', show: false, backgroundColor: '#FCF7EC', icon: path.join(WWW, 'icon-512.png'),
     webPreferences: { preload: path.join(__dirname, '..', 'preload', 'index.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false, backgroundThrottling: false }
   });
   if (store.get('maximized')) win.maximize();

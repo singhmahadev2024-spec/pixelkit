@@ -36,3 +36,5 @@ th{font-weight:600;font-size:12.5px}
 @media (pointer:coarse){nav button,.btn{min-height:44px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .chart svg{max-height:240px}
+
+.side-foot .credit{display:block;font-size:12px;opacity:.7;margin-bottom:8px;line-height:1.4}.side-foot .credit a{color:inherit;font-weight:600}

@@ -1,6 +1,6 @@
 {
-  "name": "PixelKit: Image & PDF Toolkit",
-  "short_name": "PixelKit",
+  "name": "Kaagzo: Image & PDF Toolkit",
+  "short_name": "Kaagzo",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#FCF7EC",

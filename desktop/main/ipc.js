@@ -16,7 +16,7 @@ function register({ store, getWindow, config, updater }) {
   h('pk:setSettings', (e, s) => { const mode = ['ask', 'folder', 'downloads'].includes(s && s.saveMode) ? s.saveMode : 'ask'; store.set({ saveMode: mode, saveDir: s && isDir(s.saveDir) ? s.saveDir : store.get('saveDir', '') }); return true; });
 
   h('pk:chooseFolder', async () => {
-    const r = await dialog.showOpenDialog(getWindow(), { title: 'Choose where PixelKit saves files', properties: ['openDirectory', 'createDirectory'], defaultPath: store.get('saveDir') || app.getPath('downloads') });
+    const r = await dialog.showOpenDialog(getWindow(), { title: 'Choose where Kaagzo saves files', properties: ['openDirectory', 'createDirectory'], defaultPath: store.get('saveDir') || app.getPath('downloads') });
     if (r.canceled || !r.filePaths[0]) return null; store.set({ saveDir: r.filePaths[0], saveMode: 'folder' }); return r.filePaths[0];
   });
 
@@ -25,7 +25,7 @@ function register({ store, getWindow, config, updater }) {
     const fname = safeName(name), mode = ['ask', 'folder', 'downloads'].includes(opts.mode) ? opts.mode : store.get('saveMode', 'ask');
     let target, auto = true;
     if (mode === 'folder' && isDir(store.get('saveDir'))) target = freeName(store.get('saveDir'), fname);
-    else if (mode === 'downloads') { const d = path.join(app.getPath('downloads'), 'PixelKit'); fs.mkdirSync(d, { recursive: true }); target = freeName(d, fname); }
+    else if (mode === 'downloads') { const d = path.join(app.getPath('downloads'), 'Kaagzo'); fs.mkdirSync(d, { recursive: true }); target = freeName(d, fname); }
     else {
       const ext = path.extname(fname).slice(1), r = await dialog.showSaveDialog(getWindow(), { title: 'Save file', defaultPath: path.join(isDir(store.get('lastDir')) ? store.get('lastDir') : app.getPath('downloads'), fname), filters: ext ? [{ name: ext.toUpperCase() + ' file', extensions: [ext] }, { name: 'All files', extensions: ['*'] }] : undefined });
       if (r.canceled || !r.filePath) return { canceled: true }; target = r.filePath; auto = false; store.set({ lastDir: path.dirname(target) });

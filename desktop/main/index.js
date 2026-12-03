@@ -1,5 +1,5 @@
 'use strict';
-/* PixelKit desktop: main process entry. Layers:  index (lifecycle) -> window / menu / ipc / updater / store / files -> config.
+/* Kaagzo desktop: main process entry. Layers:  index (lifecycle) -> window / menu / ipc / updater / store / files -> config.
    The UI itself is the shared web app in /www, loaded from a private app:// scheme (Workers, WebCrypto and the service worker behave like https). */
 const { app, BrowserWindow, protocol, net, dialog, ipcMain } = require('electron');
 const path = require('path'), { pathToFileURL } = require('url');
@@ -19,6 +19,7 @@ function main() {
   app.on('open-file', (e, p) => { e.preventDefault(); pending.push(...pickFiles([p])); deliver(); });   // macOS
   ipcMain.on('pk:ready', () => { ready = true; deliver(); });
 
+  app.setAboutPanelOptions({ applicationName: 'Kaagzo', applicationVersion: app.getVersion(), copyright: 'Designed and developed by MitraStack.in', website: 'https://mitrastack.in', credits: 'Designed and developed by MitraStack.in' });
   app.whenReady().then(() => {
     store = new Store(path.join(app.getPath('userData'), 'settings.json'), { saveMode: 'ask', saveDir: '' });
     config = C.readConfig(); updater = createUpdater({ app, getWindow, config });

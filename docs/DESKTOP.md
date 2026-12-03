@@ -1,6 +1,6 @@
-# PixelKit Desktop (Windows, macOS, Linux)
+# Kaagzo Desktop (Windows, macOS, Linux)
 
-Electron app rebuilt with a layered main process and a locked-down renderer. The UI is the shared web app in `www/`, loaded from a private `app://pixelkit` scheme so it works fully offline.
+Electron app rebuilt with a layered main process and a locked-down renderer. The UI is the shared web app in `www/`, loaded from a private `app://kaagzo` scheme so it works fully offline.
 
 ```
 desktop/
@@ -18,9 +18,9 @@ desktop/
 
 Security: `contextIsolation`, `sandbox`, no `nodeIntegration`, strict CSP (no remote scripts, no eval), every IPC call checks the sender URL, only `https` links open externally, file names are sanitised, no overwrite (`name (1).pdf`).
 
-Desktop features: **Save As / fixed folder / Downloads/PixelKit**, *Show in folder*, preview, recent files, pinned tools, Open-with and file associations (pdf, images, docx, xlsx, pptx, epub), drag files anywhere, keyboard shortcuts (Ctrl+O/S/K/H/, and Ctrl+1-4 for sections), status bar (online/offline, save location), window state memory, single instance.
+Desktop features: **Save As / fixed folder / Downloads/Kaagzo**, *Show in folder*, preview, recent files, pinned tools, Open-with and file associations (pdf, images, docx, xlsx, pptx, epub), drag files anywhere, keyboard shortcuts (Ctrl+O/S/K/H/, and Ctrl+1-4 for sections), status bar (online/offline, save location), window state memory, single instance.
 
-Updates: put the electron-builder output (`latest.yml` + installers) on an HTTPS folder and set `updateUrl` in `www/config.js` (or `PIXELKIT_UPDATE_URL`). With no feed, the app never checks.
+Updates: put the electron-builder output (`latest.yml` + installers) on an HTTPS folder and set `updateUrl` in `www/config.js` (or `KAAGZO_UPDATE_URL`). With no feed, the app never checks.
 
 ```bash
 npm install && npm run desktop           # run
