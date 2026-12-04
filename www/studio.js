@@ -132,10 +132,8 @@ convertTool('st-png-jpg', 'PNG to JPG', 'Convert PNG to JPG. Transparent areas g
 convertTool('st-jpg-webp', 'JPG to WebP', 'Convert JPG to smaller WebP files.', 'webp');
 convertTool('st-webp-png', 'WebP to PNG', 'Convert WebP pictures to PNG.', 'png');
 convertTool('st-png-webp', 'PNG to WebP', 'Convert PNG to WebP and keep transparency.', 'webp');
-convertTool('st-gif-png', 'GIF to PNG', 'Save a GIF (first frame) as a PNG.', 'png');
-convertTool('st-heic-jpg', 'HEIC to JPG', 'Convert iPhone HEIC photos to JPG (works where your browser can open HEIC).', 'jpg');
+convertTool('st-heic-jpg', 'HEIC to JPG', 'Convert iPhone HEIC photos to JPG. Works in every browser: a built-in decoder is loaded the first time you need it.', 'jpg');
 ST({ id: 'st-svg-png', group: SG.CV, name: 'SVG to PNG', desc: 'Turn an SVG drawing into a PNG at the size you need.', noOut: true, fields: [{ k: 'sc', label: 'Scale', type: 'select', def: '2', options: [['1', '1×'], ['2', '2×'], ['4', '4×'], ['8', '8×']] }], one: (c, o) => resample(c, c.width * o.sc, c.height * o.sc), encode: c => blobOf(c, 'image/png') });
-ST({ id: 'st-png-svg', group: SG.CV, name: 'PNG to SVG', desc: 'Wraps the picture in an SVG file (the picture is embedded, not traced).', noOut: true, fields: [], raw: async (c, o, f) => { const png = await blobOf(c, 'image/png'), b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(png); }); return { blob: new Blob([`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${c.width}" height="${c.height}" viewBox="0 0 ${c.width} ${c.height}"><image width="${c.width}" height="${c.height}" xlink:href="${b64}"/></svg>`], { type: 'image/svg+xml' }), name: fileBase(f) + '.svg', w: c.width, h: c.height }; } });
 ST({ id: 'st-to-base64', group: SG.CV, name: 'Image to Base64', desc: 'Get the picture as a Base64 text string (data URI) to paste into code.', noOut: true, fields: [{ k: 'f', label: 'Format', type: 'select', def: 'png', options: [['png', 'PNG'], ['jpg', 'JPG'], ['webp', 'WebP']] }],
   raw: async (c, o, f) => { const b = await blobOf(o.f === 'jpg' ? flatten(c) : c, MIME[o.f], .9), s = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); return { blob: new Blob([s], { type: 'text/plain' }), name: fileBase(f) + '_base64.txt' }; } });
 
@@ -401,6 +399,93 @@ ST({ id: 'st-bw-mixer', group: SG.CT, name: 'Black & White Converter', desc: 'Ch
 
 /* ---------- 0. Background (reuse the background engine) ---------- */
 BG_TOOLS.forEach(t => STUDIO.push({ ...t, id: 'st-' + t.id, section: 'studio', group: SG.BG }));
+
+/* ---------- shared: palette, ICO, ZIP packing ---------- */
+function medianCut(px, k) {   // px: flat [r,g,b,...] sample; returns k palette colours [[r,g,b],...]
+  let boxes = [Array.from({ length: px.length / 3 }, (_, i) => i)];
+  const range = (b) => { let mn = [255, 255, 255], mx = [0, 0, 0]; for (const i of b) for (let c = 0; c < 3; c++) { const v = px[i * 3 + c]; if (v < mn[c]) mn[c] = v; if (v > mx[c]) mx[c] = v; } const r = [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]], ch = r.indexOf(Math.max(...r)); return [ch, r[ch]]; };
+  while (boxes.length < k) { let bi = -1, bs = 0, bc = 0; boxes.forEach((b, i) => { if (b.length < 2) return; const [ch, r] = range(b), sc = r * Math.sqrt(b.length); if (sc > bs) { bs = sc; bi = i; bc = ch; } }); if (bi < 0) break; const b = boxes[bi].sort((x, y) => px[x * 3 + bc] - px[y * 3 + bc]), h = b.length >> 1; boxes.splice(bi, 1, b.slice(0, h), b.slice(h)); }
+  return boxes.map(b => { let r = 0, g = 0, bl = 0; for (const i of b) { r += px[i * 3]; g += px[i * 3 + 1]; bl += px[i * 3 + 2]; } const n = b.length || 1; return [Math.round(r / n), Math.round(g / n), Math.round(bl / n)]; });
+}
+function nearestMapper(pal) { const cache = new Map(); return (r, g, b) => { const key = (r >> 3) << 10 | (g >> 3) << 5 | b >> 3; let v = cache.get(key); if (v === undefined) { let best = 1e9; v = 0; for (let i = 0; i < pal.length; i++) { const d = (pal[i][0] - r) ** 2 + (pal[i][1] - g) ** 2 + (pal[i][2] - b) ** 2; if (d < best) { best = d; v = i; } } cache.set(key, v); } return v; }; }
+async function buildIco(c, sizes) {
+  const pngs = []; for (const s of sizes) pngs.push(new Uint8Array(await (await blobOf(smartResize(c, s, s), 'image/png')).arrayBuffer()));
+  let off = 6 + 16 * pngs.length, len = off + pngs.reduce((a, p) => a + p.length, 0); const u = new Uint8Array(len), v = new DataView(u.buffer); v.setUint16(2, 1, true); v.setUint16(4, pngs.length, true);
+  pngs.forEach((p, i) => { const e = 6 + i * 16, s = sizes[i]; u[e] = s >= 256 ? 0 : s; u[e + 1] = s >= 256 ? 0 : s; v.setUint16(e + 4, 1, true); v.setUint16(e + 6, 32, true); v.setUint32(e + 8, p.length, true); v.setUint32(e + 12, off, true); u.set(p, off); off += p.length; });
+  return new Blob([u], { type: 'image/x-icon' });
+}
+const zipField = { k: 'zip', label: 'Save everything as one ZIP file', type: 'checkbox', def: true };
+async function packOut(outs, o, name) { outs = outs.filter(Boolean); if (!o.zip || outs.length < 2) return outs; const z = await Lib.makeZip(outs.filter(r => r.blob).map(r => ({ name: r.name, blob: r.blob }))); return [{ blob: z, name: name + '.zip', before: outs.reduce((a, r) => a + (r.before || 0), 0) || undefined }]; }
+
+/* ---------- PNG to SVG: colour tracing ---------- */
+function traceSvg(c, o) {
+  const maxS = +o.detail, sc = Math.min(1, maxS / Math.max(c.width, c.height)), w = Math.max(2, Math.round(c.width * sc)), h = Math.max(2, Math.round(c.height * sc)), sm = resample(c, w, h), d = c2(sm).getImageData(0, 0, w, h).data;
+  const samp = []; for (let i = 0; i < d.length; i += 4 * Math.max(1, Math.floor(w * h / 30000))) if (d[i + 3] >= 128) samp.push(d[i], d[i + 1], d[i + 2]);
+  if (!samp.length) throw new Error('The picture is fully transparent');
+  const pal = medianCut(samp, +o.colors), map = nearestMapper(pal), lab = new Int16Array(w * h), area = new Array(pal.length).fill(0);
+  for (let i = 0; i < w * h; i++) { if (d[i * 4 + 3] < 128) { lab[i] = -1; continue; } const l = map(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]); lab[i] = l; area[l]++; }
+  const f = v => +v.toFixed(2), eps = +o.smooth / 100 * 1.2 + .35, order = pal.map((_, i) => i).filter(i => area[i]).sort((a, b) => area[b] - area[a]);
+  const dp = (pts, e) => { if (pts.length < 3) return pts; const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1; const st = [[0, pts.length - 1]]; while (st.length) { const [a, b] = st.pop(); let md = 0, mi = -1; const [x1, y1] = pts[a], [x2, y2] = pts[b], dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1; for (let i = a + 1; i < b; i++) { const dd = Math.abs(dy * (pts[i][0] - x1) - dx * (pts[i][1] - y1)) / L; if (dd > md) { md = dd; mi = i; } } if (md > e && mi > 0) { keep[mi] = 1; st.push([a, mi], [mi, b]); } } return pts.filter((_, i) => keep[i]); };
+  let paths = '';
+  for (const ci of order) {
+    const nx = new Map(), key = (x, y) => y * (w + 1) + x, add = (x1, y1, x2, y2) => { const k = key(x1, y1); (nx.get(k) || nx.set(k, []).get(k)).push([x2, y2, false]); };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (lab[y * w + x] === ci) { if (y === 0 || lab[(y - 1) * w + x] !== ci) add(x, y, x + 1, y); if (x === w - 1 || lab[y * w + x + 1] !== ci) add(x + 1, y, x + 1, y + 1); if (y === h - 1 || lab[(y + 1) * w + x] !== ci) add(x + 1, y + 1, x, y + 1); if (x === 0 || lab[y * w + x - 1] !== ci) add(x, y + 1, x, y); }
+    let dstr = '';
+    for (const [k0, list] of nx) for (const e0 of list) { if (e0[2]) continue; const sx = k0 % (w + 1), sy = Math.floor(k0 / (w + 1)); let pts = [[sx, sy]], cur = e0, guard = 0; cur[2] = true; while (guard++ < 1e6) { const [ex, ey] = cur; if (ex === sx && ey === sy) break; pts.push([ex, ey]); const nl = nx.get(key(ex, ey)); const nxt = nl && nl.find(e => !e[2]); if (!nxt) break; nxt[2] = true; cur = nxt; }
+      const dir = pts.filter((p, i) => { const a = pts[(i + pts.length - 1) % pts.length], b = pts[(i + 1) % pts.length]; return (p[0] - a[0]) * (b[1] - p[1]) !== (p[1] - a[1]) * (b[0] - p[0]); }); // drop collinear points
+      let sp; { let m = 0, md = -1; dir.forEach((p, i) => { const dd = (p[0] - dir[0][0]) ** 2 + (p[1] - dir[0][1]) ** 2; if (dd > md) { md = dd; m = i; } }); const A = dp(dir.slice(0, m + 1), eps), B = dp(dir.slice(m).concat([dir[0]]), eps); sp = A.concat(B.slice(1, -1)); } if (sp.length < 3) continue;
+      if (o.curve && sp.length > 3) { const n = sp.length, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], ln = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), sharp = sp.map((p, i) => ln(sp[(i + n - 1) % n], p) >= 5 && ln(p, sp[(i + 1) % n]) >= 5);
+        const m0 = sharp[0] ? sp[0] : mid(sp[n - 1], sp[0]); dstr += `M${f(m0[0])} ${f(m0[1])}`; for (let i = 0; i < n; i++) { const p = sp[i]; if (sharp[i]) { if (i) dstr += `L${f(p[0])} ${f(p[1])}`; } else { const m = mid(p, sp[(i + 1) % n]); dstr += `Q${f(p[0])} ${f(p[1])} ${f(m[0])} ${f(m[1])}`; } } dstr += 'Z'; }
+      else dstr += 'M' + sp.map(p => f(p[0]) + ' ' + f(p[1])).join('L') + 'Z'; }
+    const hex = '#' + pal[ci].map(v => v.toString(16).padStart(2, '0')).join('');
+    if (dstr) paths += `<path fill="${hex}" stroke="${hex}" stroke-width=".6" stroke-linejoin="round" fill-rule="evenodd" d="${dstr}"/>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${c.width}" height="${c.height}" viewBox="0 0 ${w} ${h}" shape-rendering="geometricPrecision">${paths}</svg>`;
+}
+ST({ id: 'st-png-svg', group: SG.CV, name: 'PNG to SVG (colour tracing)', desc: 'Turns flat-colour pictures such as logos and icons into real vector shapes. Photos work, but make a large file.', noOut: true,
+  fields: [{ k: 'colors', label: 'Number of colours', type: 'select', def: '8', options: [['2', '2 (one-colour logo)'], ['4', '4'], ['8', '8'], ['16', '16'], ['32', '32 (photo-like)']] }, { k: 'detail', label: 'Detail (tracing size in px)', type: 'select', def: '400', options: [['200', 'Low'], ['400', 'Medium'], ['700', 'High']] }, { k: 'smooth', label: 'Smoothing', type: 'range', min: 0, max: 100, def: 40 }, { k: 'curve', label: 'Round corners with curves', type: 'checkbox', def: true }],
+  raw: async (c, o, f) => { const svg = traceSvg(c, o); return { blob: new Blob([svg], { type: 'image/svg+xml' }), name: fileBase(f) + '.svg', w: c.width, h: c.height, note: (svg.length / 1024).toFixed(0) + ' KB of vector paths' }; } });
+
+/* ---------- GIF tools (omggif) ---------- */
+async function gifFrames(file, onFrame) {
+  await loadLib('gif'); const u = new Uint8Array(await file.arrayBuffer()), r = new omggif.GifReader(u), W = r.width, H = r.height, n = r.numFrames(), buf = new Uint8ClampedArray(W * H * 4); let saved = null, prev = null;
+  for (let i = 0; i < n; i++) { const info = r.frameInfo(i); if (prev) { if (prev.disposal === 2) { for (let y = prev.y; y < prev.y + prev.height; y++) buf.fill(0, (y * W + prev.x) * 4, (y * W + prev.x + prev.width) * 4); } else if (prev.disposal === 3 && saved) buf.set(saved); }
+    saved = info.disposal === 3 ? new Uint8ClampedArray(buf) : null; r.decodeAndBlitFrameRGBA(i, buf); prev = info; await onFrame(buf, info, i, n, W, H); }
+  return { W, H, n };
+}
+ST({ id: 'st-gif-png', group: SG.CV, name: 'GIF to PNG', desc: 'Save the first frame, or every frame of an animated GIF, as PNG pictures.', noOut: true, fields: [{ k: 'all', label: 'Save every frame (otherwise the first frame only)', type: 'checkbox', def: false }, zipField, { k: 'max', label: 'Most frames to save', type: 'number', def: 100, min: 1, hide: o => !o.all }],
+  async run(files, o) { const outs = []; for (const f of files) { let n0 = 0; await gifFrames(f, async (buf, info, i, n, W, H) => { if ((!o.all && i > 0) || i >= +o.max) return; const c = mk(W, H); c2(c).putImageData(new ImageData(new Uint8ClampedArray(buf), W, H), 0, 0); outs.push({ blob: await blobOf(c, 'image/png'), name: `${fileBase(f)}_${String(i + 1).padStart(3, '0')}.png`, w: W, h: H, before: i ? undefined : f.size }); n0++; }); } return packOut(outs, o, 'gif_frames'); } });
+ST({ id: 'st-gif-opt', group: SG.CM, name: 'GIF Optimizer', desc: 'Make an animated GIF smaller: fewer colours, smaller size, skip frames, and store only the parts that change.', noOut: true,
+  fields: [{ k: 'scale', label: 'Size', type: 'select', def: '100', options: [['100', 'Keep size'], ['75', '75%'], ['50', '50%'], ['35', '35%']] }, { k: 'colors', label: 'Colours', type: 'select', def: '128', options: [['255', '255 (best)'], ['128', '128'], ['64', '64'], ['32', '32'], ['16', '16 (smallest)']] }, { k: 'skip', label: 'Frames', type: 'select', def: '1', options: [['1', 'Keep all'], ['2', 'Every 2nd (about half)'], ['3', 'Every 3rd']] }],
+  async run(files, o, prog) { const outs = []; for (const f of files) { const frames = []; let W0, H0, tw, th, delays = []; const k = +o.scale / 100, skip = +o.skip, ncol = +o.colors; let pendingDelay = 0;
+      await gifFrames(f, async (buf, info, i, n, W, H) => { W0 = W; H0 = H; tw = Math.max(1, Math.round(W * k)); th = Math.max(1, Math.round(H * k)); pendingDelay += info.delay || 10; if (i % skip && i !== n - 1) return; const c = mk(W, H); c2(c).putImageData(new ImageData(new Uint8ClampedArray(buf), W, H), 0, 0); const s = k === 1 ? c : smartResize(c, tw, th); frames.push(c2(s).getImageData(0, 0, tw, th).data); delays.push(Math.max(2, pendingDelay)); pendingDelay = 0; prog && prog(.4 * frames.length / n); });
+      const px = []; const step = Math.max(1, Math.floor(frames.length * tw * th / 60000)); let cnt = 0; for (const fr of frames) for (let i = 0; i < fr.length; i += 4 * step) { if (fr[i + 3] >= 128) px.push(fr[i], fr[i + 1], fr[i + 2]); cnt++; } if (!px.length) px.push(0, 0, 0);
+      const pal = medianCut(px, Math.min(255, ncol)), map = nearestMapper(pal), size = pal.length + 1 > 256 ? 256 : 1 << Math.ceil(Math.log2(pal.length + 1)), flat = new Array(size).fill(0); flat[0] = 0; pal.forEach((p, i) => flat[i + 1] = p[0] << 16 | p[1] << 8 | p[2]);   // index 0 = transparent
+      const buf = new Uint8Array(tw * th * frames.length * 1.3 + 4096 * frames.length + 4096), g = new omggif.GifWriter(buf, tw, th, { loop: 0 }); let prev = null;
+      frames.forEach((fr, fi) => { const idx = new Uint8Array(tw * th); for (let i = 0; i < tw * th; i++) idx[i] = fr[i * 4 + 3] < 128 ? 0 : map(fr[i * 4], fr[i * 4 + 1], fr[i * 4 + 2]) + 1;
+        let x0 = 0, y0 = 0, x1 = tw - 1, y1 = th - 1, out = idx;
+        if (prev) { let mnx = tw, mny = th, mxx = -1, mxy = -1; const diff = new Uint8Array(tw * th); for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) { const p = y * tw + x; if (idx[p] !== prev[p]) { diff[p] = idx[p]; if (x < mnx) mnx = x; if (x > mxx) mxx = x; if (y < mny) mny = y; if (y > mxy) mxy = y; } } if (mxx < 0) { mnx = mny = 0; mxx = mxy = 0; } x0 = mnx; y0 = mny; x1 = mxx; y1 = mxy; out = new Uint8Array((x1 - x0 + 1) * (y1 - y0 + 1)); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) out[(y - y0) * (x1 - x0 + 1) + x - x0] = diff[y * tw + x]; }
+        g.addFrame(x0, y0, x1 - x0 + 1, y1 - y0 + 1, out, { palette: flat, delay: delays[fi], disposal: 1, transparent: prev ? 0 : (idx.includes(0) ? 0 : undefined) }); prev = idx; });
+      const blob = new Blob([buf.slice(0, g.end())], { type: 'image/gif' }); outs.push({ blob, name: fileBase(f) + '_optimized.gif', before: f.size, w: tw, h: th, note: frames.length + ' frames' + (blob.size >= f.size ? '. This GIF was already small; try fewer colours or a smaller size.' : '') }); } return outs; } });
+
+/* ---------- QR code maker (qrcode-generator, MIT) ---------- */
+const qrPayload = o => { const esc = s => String(s).replace(/([\;,:"])/g, '\\$1'); switch (o.kind) { case 'wifi': return `WIFI:T:${o.enc};S:${esc(o.t)};P:${esc(o.b)};;`; case 'email': return `mailto:${o.t}${o.b ? '?subject=' + encodeURIComponent(o.b) : ''}`; case 'phone': return 'tel:' + String(o.t).replace(/\s+/g, ''); case 'sms': return `SMSTO:${String(o.t).replace(/\s+/g, '')}:${o.b || ''}`; case 'whatsapp': return `https://wa.me/${String(o.t).replace(/\D/g, '')}${o.b ? '?text=' + encodeURIComponent(o.b) : ''}`; default: return String(o.t); } };
+ST({ id: 'st-qr', group: SG.UT, name: 'QR Code Maker', desc: 'Make a QR code for a link, text, Wi-Fi, phone, email or WhatsApp. Saved as PNG and SVG.', noFiles: true, noOut: true, cta: 'Make QR code',
+  fields: [{ k: 'kind', label: 'Type', type: 'select', def: 'text', options: [['text', 'Link or text'], ['wifi', 'Wi-Fi'], ['phone', 'Phone number'], ['sms', 'SMS'], ['email', 'Email'], ['whatsapp', 'WhatsApp chat']] },
+    { k: 't', label: 'Content', type: 'text', def: 'https://example.com' },
+    { k: 'b', label: 'Password / message / subject', type: 'text', def: '', hide: o => o.kind === 'text' || o.kind === 'phone' }, { k: 'enc', label: 'Wi-Fi security', type: 'select', def: 'WPA', options: [['WPA', 'WPA / WPA2'], ['WEP', 'WEP'], ['nopass', 'None']], hide: o => o.kind !== 'wifi' },
+    { k: 'ec', label: 'Error correction', type: 'select', def: 'M', options: [['L', 'Low (smaller code)'], ['M', 'Medium'], ['Q', 'Quartile'], ['H', 'High (survives damage)']] }, { k: 'sz', label: 'Size (px)', type: 'select', def: '1024', options: [['512', '512'], ['1024', '1024'], ['2048', '2048']] },
+    { k: 'fg', label: 'Code colour', type: 'color', def: '#000000' }, { k: 'bgc', label: 'Background', type: 'color', def: '#ffffff' }, { k: 'svg', label: 'Also save an SVG', type: 'checkbox', def: true }],
+  async run(files, o) { await loadLib('qr'); const text = qrPayload(o); if (!String(o.t).trim()) throw new Error('Type the content first'); const q = qrcode(0, o.ec); q.addData(text, 'Byte'); q.make(); const n = q.getModuleCount(), quiet = 4, tot = n + quiet * 2, S0 = +o.sz, cell = Math.floor(S0 / tot), px = cell * tot, c = mk(px, px), x = c2(c); x.fillStyle = o.bgc; x.fillRect(0, 0, px, px); x.fillStyle = o.fg; for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect((k + quiet) * cell, (r + quiet) * cell, cell, cell);
+    const outs = [{ blob: await blobOf(c, 'image/png'), name: 'qr_code.png', w: px, h: px }]; if (o.svg) { let d = ''; for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) d += `M${k + quiet} ${r + quiet}h1v1h-1z`; outs.push({ blob: new Blob([`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${tot} ${tot}" width="${S0}" height="${S0}" shape-rendering="crispEdges"><rect width="${tot}" height="${tot}" fill="${o.bgc}"/><path fill="${o.fg}" d="${d}"/></svg>`], { type: 'image/svg+xml' }), name: 'qr_code.svg' }); } return outs; } });
+
+/* ---------- PDF to image (from the PDF tools, reachable here too) ---------- */
+{ const p = TOOLS.find(t => t.id === 'p-jpg'); STUDIO.push({ ...p, id: 'st-pdf-img', section: 'studio', group: SG.CV, name: 'PDF to Image', desc: 'Save PDF pages as JPG or PNG pictures. Choose the PDF here; everything stays on this device.', pdfIn: true }); }
+
+/* ---------- ICO + ZIP options ---------- */
+{ const fav = STUDIO.find(t => t.id === 'st-favicon'); const oldRun = fav.run; fav.fields = [...fav.fields, { k: 'ico', label: 'Also make favicon.ico (16, 32, 48 px)', type: 'checkbox', def: true }];
+  fav.run = async (files, o) => { const outs = await oldRun(files, o); if (o.ico) { const c = await loadCanvas(files[0]), sq = place(c, Math.max(c.width, c.height), Math.max(c.width, c.height), 'contain', o.tr ? null : o.bgc); outs.unshift({ blob: await buildIco(sq, [16, 32, 48]), name: 'favicon.ico' }); } return outs; }; }
+['st-favicon', 'st-appicon', 'st-split', 'st-grid-split', 'st-insta-grid', 'st-tiles'].forEach(id => { const t = STUDIO.find(x => x.id === id), r = t.run; t.fields = [...t.fields, zipField]; t.run = async (f, o, p) => packOut(await r(f, o, p), o, id.replace('st-', '')); });
 
 /* ---------- register ---------- */
 TOOLS.push(...STUDIO);

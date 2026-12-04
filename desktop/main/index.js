@@ -19,7 +19,7 @@ function main() {
   app.on('open-file', (e, p) => { e.preventDefault(); pending.push(...pickFiles([p])); deliver(); });   // macOS
   ipcMain.on('pk:ready', () => { ready = true; deliver(); });
 
-  app.setAboutPanelOptions({ applicationName: 'Sutrapix', applicationVersion: app.getVersion(), copyright: 'Designed and developed by MitraStack.in', website: 'https://mitrastack.in', credits: 'Designed and developed by MitraStack.in' });
+  app.setAboutPanelOptions({ applicationName: 'Sutrapix', applicationVersion: app.getVersion(), copyright: 'Designed and developed by I3 Mitrakosh Infotech Private Limited', credits: 'Designed and developed by I3 Mitrakosh Infotech Private Limited' });
   app.whenReady().then(() => {
     store = new Store(path.join(app.getPath('userData'), 'settings.json'), { saveMode: 'ask', saveDir: '' });
     config = C.readConfig(); updater = createUpdater({ app, getWindow, config });

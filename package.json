@@ -1,13 +1,13 @@
 {
   "name": "sutrapix",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Sutrapix: offline image and PDF toolkit (web, desktop, Android)",
   "main": "desktop/main/index.js",
   "author": {
-    "name": "MitraStack.in",
-    "url": "https://mitrastack.in"
+    "name": "I3 Mitrakosh Infotech Private Limited"
   },
   "license": "MIT",
+  "homepage": "https://github.com/singhmahadev2024-spec/pixelkit",
   "scripts": {
     "start": "electron .",
     "test": "node test/test.js",
@@ -24,7 +24,7 @@
     "android:setup": "node tools/android-setup.js"
   },
   "build": {
-    "appId": "in.mitrastack.sutrapix",
+    "appId": "com.i3mitrakosh.sutrapix",
     "productName": "Sutrapix",
     "files": [
       "desktop/**/*",
@@ -134,7 +134,7 @@
       "allowToChangeInstallationDirectory": true,
       "perMachine": false
     },
-    "copyright": "Designed and developed by MitraStack.in"
+    "copyright": "Designed and developed by I3 Mitrakosh Infotech Private Limited"
   },
   "devDependencies": {
     "electron": "^33.0.0",
@@ -151,6 +151,5 @@
   },
   "dependencies": {
     "electron-updater": "^6.3.0"
-  },
-  "homepage": "https://mitrastack.in"
+  }
 }

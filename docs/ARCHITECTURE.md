@@ -24,7 +24,7 @@ See also `docs/ANDROID.md` and `docs/DESKTOP.md`. Every front end talks to the O
 | Domain | `www/pdftools.js`, `converters.js`, `pdfplus.js`, `suite.js`, `quick.js`, `crypto.js`, `editor.js` | Every tool as a pure function `(files, options) → results`. Runs fully offline in the WebView. |
 | Platform adapters | `app.js` (`saveBlob`, `nativeCap`), `track.js` (`platform`) | The only code that knows about Android: Filesystem + Share plugins for saving, `Capacitor.isNativePlatform()` for the platform tag. |
 | Data / remote | `track.js`, `config.js` | Anonymous analytics queue (offline-safe). One base URL (`PK_CONFIG.api`). |
-| Shell | `capacitor.config.json`, `android/` (generated) | WebView host, permissions (none beyond default), app id `in.mitrastack.sutrapix`. |
+| Shell | `capacitor.config.json`, `android/` (generated) | WebView host, permissions (none beyond default), app id `com.i3mitrakosh.sutrapix`. |
 
 Rules the layers follow:
 1. Domain code never touches the network or platform APIs. It can be tested in a plain browser (`npm test`).

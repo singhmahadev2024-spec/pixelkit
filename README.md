@@ -99,4 +99,7 @@ Deploy: `Dockerfile`, `render.yaml`, `fly.toml`. Details and Android layering: `
 MIT. See [LICENSE](LICENSE).
 
 ---
-Designed and developed by [MitraStack.in](https://mitrastack.in).
+Designed and developed by I3 Mitrakosh Infotech Private Limited.
+
+## Third-party libraries (MIT)
+qrcode-generator (QR codes), omggif (GIF read/write), heic2any (HEIC decoding), plus the PDF, Office and OCR libraries already listed in `www/vendor`.

@@ -1,7 +1,7 @@
 'use strict';
 /* Sutrapix: offline image toolkit. Everything runs locally in the browser engine. */
 /* Heavy libraries load on demand (and quietly in the background once the page is idle); the service worker keeps them for offline use. */
-const LIBS = { pdflib: 'vendor/pdf-lib.min.js', pdfjs: 'vendor/pdf.min.js', jszip: 'vendor/jszip.min.js', mammoth: 'vendor/mammoth.browser.min.js', xlsx: 'vendor/xlsx.full.min.js', tesseract: 'vendor/tesseract.min.js' };
+const LIBS = { pdflib: 'vendor/pdf-lib.min.js', pdfjs: 'vendor/pdf.min.js', jszip: 'vendor/jszip.min.js', mammoth: 'vendor/mammoth.browser.min.js', xlsx: 'vendor/xlsx.full.min.js', tesseract: 'vendor/tesseract.min.js', qr: 'vendor/qrcode.js', gif: 'vendor/omggif.js', heic: 'vendor/heic2any.min.js' };
 const _libP = {};
 function loadLib(n) {
   return _libP[n] || (_libP[n] = new Promise((res, rej) => {
@@ -27,8 +27,16 @@ const S = { section: 'img', bank: { img: [], pdf: [], more: [], suite: [], studi
 
 /* ---------- canvas helpers ---------- */
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+const isHeic = f => /heic|heif/i.test(f.type) || /\.(heic|heif)$/i.test(f.name);
 const loadCanvas = async f => {
-  const b = await createImageBitmap(f, { imageOrientation: 'from-image' });
+  let b;
+  try { b = await createImageBitmap(f, { imageOrientation: 'from-image' }); }
+  catch (e) {
+    if (!isHeic(f)) throw e;
+    await loadLib('heic');   // browsers that cannot open HEIC: decode it here
+    const r = await heic2any({ blob: f, toType: 'image/jpeg', quality: .95 });
+    b = await createImageBitmap(Array.isArray(r) ? r[0] : r);
+  }
   const c = mk(b.width, b.height);
   c.getContext('2d').drawImage(b, 0, 0);
   b.close && b.close();
@@ -385,7 +393,7 @@ function selectTool(id) {
   $('#tool-title').textContent = S.tool.title || S.tool.name;
   $('#tool-desc').textContent = S.tool.desc; $('#tool-desc').hidden = !!S.tool.inline; $('#toolview').classList.toggle('inl', !!S.tool.inline);
   $('#catalog').hidden = true; $('#toolview').hidden = false; $('#back').hidden = false; $('#back').textContent = '← All ' + ({ img: 'image', pdf: 'PDF', more: 'quick', suite: 'PDF suite', studio: 'Studio' }[S.section]) + ' tools';
-  $('#drop').hidden = !!S.tool.noFiles;
+  $('#drop').hidden = !!S.tool.noFiles; $('#picker').accept = S.tool.pdfIn ? 'application/pdf,.pdf' : (isDocSec(S.section) ? 'application/pdf,.pdf,image/*,.docx,.xlsx,.xlsm,.xls,.csv,.pptx,.epub,.doc,.odt,.rtf' : 'image/*,.heic,.heif,.avif,.jfif');
   $('#run').textContent = ctaFor(S.tool); $('#note-text').textContent = noteFor(S.tool);
   $('#sidebar').classList.remove('open');
   renderOptions(); afterFiles(); renderFiles();
@@ -466,7 +474,7 @@ function makePad(f, onChange) {
 /* ---------- files ---------- */
 function addFiles(list) {
   const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
-  const imgs = [...list].filter(f => isDocSec(S.section) ? (isPdf(f) || f.type.startsWith('image/') || /\.(docx|doc|odt|rtf|xlsx|xlsm|xls|csv|pptx|epub)$/i.test(f.name)) : (f.type.startsWith('image/') || /\.(heic|heif|avif|jfif)$/i.test(f.name)));
+  const imgs = [...list].filter(f => (isDocSec(S.section) || (S.tool && S.tool.pdfIn)) ? (isPdf(f) || f.type.startsWith('image/') || /\.(docx|doc|odt|rtf|xlsx|xlsm|xls|csv|pptx|epub)$/i.test(f.name)) : (f.type.startsWith('image/') || /\.(heic|heif|avif|jfif)$/i.test(f.name)));
   if (!imgs.length) return toast('No image files found');
   S.files.push(...imgs);
   if (!S.ratio || S.files.length === imgs.length) createImageBitmap(S.files[0]).then(b => { S.ratio = b.width / b.height; if (S.tool && S.tool.id === 'resize' && S.o.keep && S.set) S.set('h', Math.round(+S.o.w / S.ratio)); b.close && b.close(); }).catch(() => { });
