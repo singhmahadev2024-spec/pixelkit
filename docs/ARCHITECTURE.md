@@ -66,3 +66,6 @@ Every build reads the newest release from GitHub (`repo` in `www/config.js`); no
 | Android | `www/update.js` checks GitHub after start and from Settings → Check for updates, then offers the new APK. |
 
 To ship an update: bump `version` in `package.json`, push, then run the "Build Sutrapix apps" workflow with a tag such as `v1.2.1`. `npm run gen-sw` stamps that version into `www/config.js`, which is what the apps compare against.
+
+## Image Studio
+`www/studio.js` registers 160+ single-purpose image tools under `section: "studio"` (own tab). It reuses the shared pipeline in `app.js`; each tool is a small canvas function. Background tools come from `bgtools.js`.
