@@ -82,7 +82,7 @@ async function cutOut(c, o) {
   full.alpha = true; return full;
 }
 
-const BG_COLOURS = [['#ffffff', 'White'], ['#f2f2f2', 'Light grey'], ['#1f5fbf', 'Blue (passport)'], ['#9ad0ff', 'Sky blue'], ['#d11f2a', 'Red'], ['#138808', 'Green'], ['#ff9933', 'Saffron'], ['#111111', 'Black'], ['custom', 'Custom colour…']];
+const BG_COLOURS = [['#ffffff', 'White'], ['#f8f8f8', 'Off-white'], ['#f2f2f2', 'Light grey'], ['#d9d9d9', 'Grey'], ['#9e9e9e', 'Mid grey'], ['#555555', 'Dark grey'], ['#cfe8ff', 'Light blue'], ['#9ad0ff', 'Sky blue'], ['#1f5fbf', 'Blue (passport)'], ['#2b50c8', 'Royal blue'], ['#0b2a5b', 'Navy'], ['#d11f2a', 'Red'], ['#7a1020', 'Maroon'], ['#138808', 'Green'], ['#ff9933', 'Saffron'], ['#f5ecd5', 'Cream'], ['#f7c6d9', 'Pink'], ['#ffd23f', 'Yellow'], ['#111111', 'Black'], ['custom', 'Custom colour…']];
 function placeOnBackground(cut, o) {
   const w = cut.width, h = cut.height, out = mk(w, h), x = out.getContext('2d'), col = o.bgc === 'custom' ? o.custom : o.bgc, sty = o.style;
   if (sty === 'transparent') { out.alpha = true; x.drawImage(cut, 0, 0); return out; }

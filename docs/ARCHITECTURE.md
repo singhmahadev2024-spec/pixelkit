@@ -72,3 +72,6 @@ To ship an update: bump `version` in `package.json`, push, then run the "Build S
 
 ## Background Studio
 `www/bgstudio.js` adds a separate tab with 20 background tools (removal for people, plain, uneven, colour and logo backgrounds; colour, gradient, blur, picture, pattern and studio backdrops; passport and shop photos; edge refiner, shadow, sticker and a hand touch-up brush). It reuses the cut-out engine in `bgtools.js`.
+
+## Biodata Maker
+`www/biodata.js` draws 1,000 matrimonial biodata templates (10 layouts x 20 colour themes x 5 decorations) on canvas, with a form editor, live preview and PDF/PNG/JPG/JSON export. Data stays in localStorage. Exam photo, signature, print-sheet and click-to-select tools were added to `bgstudio.js`.

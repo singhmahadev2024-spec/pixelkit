@@ -69,3 +69,14 @@ html[data-form=tablet] main{max-width:1000px;margin:0 auto}
 
 /* transparent pictures show on a checkerboard */
 #results .card img, .pk-modal img { background: repeating-conic-gradient(#d9d9d9 0 25%, #fff 0 50%) 0 0 / 16px 16px }
+
+/* biodata maker */
+.bio-head h2{margin:0 0 4px}.bio-tools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:12px 0}.bio-f{display:flex;gap:6px;align-items:center;font-size:14px}
+.bio-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin:12px 0}.bio-card{display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;text-align:left;color:var(--ink)}.bio-card:hover,.bio-card:focus-visible{border-color:var(--acc-d,#138808);outline:none}
+.bio-thumb{width:100%;height:auto;background:#fff;border-radius:4px;box-shadow:0 1px 6px rgba(0,0,0,.18)}.bio-num{font-weight:600;font-size:13px}.bio-name{font-size:12px;color:var(--muted,#667)}
+.bio-pager{display:flex;gap:14px;align-items:center;justify-content:center;margin:14px 0 24px;flex-wrap:wrap}
+.bio-edit{display:grid;grid-template-columns:minmax(300px,400px) 1fr;gap:18px;align-items:start}.bio-left{max-height:72vh;overflow:auto;padding-right:6px}.bio-preview{max-height:72vh;overflow:auto;background:#d9dce1;padding:14px;border-radius:8px}
+.bio-nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;position:sticky;top:0;background:var(--card);padding:6px 0;z-index:2}
+.bio-panel details{border:1px solid var(--line);border-radius:8px;margin-bottom:8px;padding:6px 10px}.bio-panel summary{cursor:pointer;font-weight:600;padding:4px 0}
+.bio-row{display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap}.bio-row>span:first-child{min-width:112px;font-size:13px}.bio-row input[type=text],.bio-row input:not([type]),.bio-row select,.bio-row textarea{flex:1;min-width:0}.bio-row textarea{width:100%}.bio-row.two input{flex:1 1 40%}.bio-chk{display:block;margin:6px 0;font-size:14px}
+@media(max-width:820px){.bio-edit{grid-template-columns:1fr}.bio-left,.bio-preview{max-height:none}}

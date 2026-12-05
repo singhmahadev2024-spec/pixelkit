@@ -390,6 +390,7 @@ TOOLS.push(...QUICK);
 /* ---------- catalog page ---------- */
 function showCatalog() {
   S.tool = null; $('#toolview').hidden = true; $('#catalog').hidden = false; $('#sidebar').classList.remove('open');
+  if (S.section === 'bio' && window.renderBiodataHome) { document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('on', b.id === 'nav-all')); window.renderBiodataHome($('#catalog')); updateRunState(); window.scrollTo(0, 0); return; }
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('on', b.id === 'nav-all'));
   renderCatalog(); updateRunState(); window.scrollTo(0, 0);
 }
