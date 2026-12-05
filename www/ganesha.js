@@ -12,17 +12,17 @@
   const both = (x, fn) => { fn(x); x.save(); x.translate(W, 0); x.scale(-1, 1); fn(x); x.restore(); };
 
   const petal = (x, cx, cy, a, r0, r1, w, C, fill) => { x.save(); x.translate(cx, cy); x.rotate(a); shape(x, g => { g.moveTo(r0, 0); g.bezierCurveTo(r0 + (r1 - r0) * .3, -w, r0 + (r1 - r0) * .8, -w * .8, r1, 0); g.bezierCurveTo(r0 + (r1 - r0) * .8, w * .8, r0 + (r1 - r0) * .3, w, r0, 0); }, C, 2.2, fill); x.restore(); };
-  const band = (x, X, Y, a, C, len = 17) => { x.save(); x.translate(X, Y); x.rotate(a); shape(x, g => g.rect(-5, -len, 10, len * 2), C, 2, C.light); dot(x, 0, 0, 3.2, C.line); x.restore(); };
-  const gem = (x, X, Y, r, C) => { shape(x, g => { g.moveTo(X, Y - r * 1.3); g.lineTo(X + r, Y); g.lineTo(X, Y + r * 1.3); g.lineTo(X - r, Y); g.closePath(); }, C, 2, C.light); };
+  const band = (x, X, Y, a, C, len = 17) => { x.save(); x.translate(X, Y); x.rotate(a); shape(x, g => g.rect(-5, -len, 10, len * 2), C, 2, C.gold || C.light); dot(x, 0, 0, 3.2, C.line); x.restore(); };
+  const gem = (x, X, Y, r, C) => { shape(x, g => { g.moveTo(X, Y - r * 1.3); g.lineTo(X + r, Y); g.lineTo(X, Y + r * 1.3); g.lineTo(X - r, Y); g.closePath(); }, C, 2, C.gold || C.light); };
 
   function figure(x, C) {
     x.lineJoin = 'round'; x.lineCap = 'round';
     const HX = 200, HY = 160;
     /* prabhavali: a halo of lotus petals */
-    shape(x, g => g.arc(HX, HY, 112, 0, 7), C, 3, C.light);
-    for (let i = 0; i < 20; i++) petal(x, HX, HY, i / 20 * 6.2832, 112, 154, 18, C, C.light);
-    for (let i = 0; i < 20; i++) petal(x, HX, HY, (i + .5) / 20 * 6.2832, 112, 134, 11, C, C.fill);
-    shape(x, g => g.arc(HX, HY, 112, 0, 7), C, 3, C.light);
+    shape(x, g => g.arc(HX, HY, 112, 0, 7), C, 3, C.haloIn || C.light);
+    for (let i = 0; i < 20; i++) petal(x, HX, HY, i / 20 * 6.2832, 112, 154, 18, C, C.petalA || C.light);
+    for (let i = 0; i < 20; i++) petal(x, HX, HY, (i + .5) / 20 * 6.2832, 112, 134, 11, C, C.petalB || C.fill);
+    shape(x, g => g.arc(HX, HY, 112, 0, 7), C, 3, C.haloIn || C.light);
     x.save(); x.setLineDash([1, 8]); line(x, g => g.arc(HX, HY, 100, 0, 7), C, 3); x.restore();
     /* ears */
     both(x, g => {
@@ -31,7 +31,7 @@
       for (const [a, b] of [[76, 112], [56, 152], [78, 196]]) line(g, q => { q.moveTo(136, 150); q.quadraticCurveTo((136 + a) / 2, (150 + b) / 2 - 8, a, b); }, C, 1.4);
     });
     /* seat, legs, dhoti */
-    shape(x, g => g.ellipse(200, 440, 160, 42, 0, 0, 7), C, 3);
+    shape(x, g => g.ellipse(200, 440, 160, 42, 0, 0, 7), C, 3, C.dhoti || C.fill);
     for (const k of [0, 1, 2]) line(x, g => { g.moveTo(70 + k * 14, 428 + k * 8); g.quadraticCurveTo(140, 462 + k * 6, 200, 448 + k * 5); g.quadraticCurveTo(260, 462 + k * 6, 330 - k * 14, 428 + k * 8); }, C, 1.6);
     /* torso and belly */
     shape(x, g => { g.moveTo(136, 214); g.bezierCurveTo(66, 244, 54, 340, 80, 404); g.bezierCurveTo(126, 466, 274, 466, 320, 404); g.bezierCurveTo(346, 340, 334, 244, 264, 214); g.closePath(); }, C, 3);
@@ -48,7 +48,7 @@
     /* upper arms with armlets and hands */
     both(x, g => { tube(g, [[262, 228], [318, 220], [342, 178]], 28, C); band(g, 306, 222, 1.45, C, 14); shape(g, q => q.arc(344, 164, 18, 0, 7), C, 3); for (let k = 0; k < 3; k++) line(g, q => { q.moveTo(334 + k * 9, 154); q.lineTo(334 + k * 9, 164); }, C, 1.6); });
     line(x, g => { g.moveTo(344, 98); g.lineTo(344, 214); }, C, 5);   /* goad */
-    shape(x, g => { g.moveTo(344, 100); g.quadraticCurveTo(374, 92, 380, 128); g.quadraticCurveTo(360, 118, 344, 130); g.closePath(); }, C, 3, C.light);
+    shape(x, g => { g.moveTo(344, 100); g.quadraticCurveTo(374, 92, 380, 128); g.quadraticCurveTo(360, 118, 344, 130); g.closePath(); }, C, 3, C.gold || C.light);
     gem(x, 344, 224, 5, C);
     for (const r of [22, 14]) line(x, g => g.arc(56, 118, r, 0, 7), C, 4);   /* noose */
     line(x, g => { g.moveTo(56, 140); g.lineTo(56, 150); }, C, 4);
@@ -59,11 +59,11 @@
     for (let k = 0; k < 6; k++) petal(x, 342, 408, k / 6 * 6.28, 2, 11, 4, C, C.light);
     tube(x, [[114, 310], [70, 336], [60, 384]], 28, C); band(x, 78, 332, -.5, C, 14);
     shape(x, g => g.arc(60, 398, 18, 0, 7), C, 3);
-    shape(x, g => g.ellipse(60, 416, 54, 13, 0, 0, 7), C, 3, C.light);
-    for (const dx of [-26, 0, 26]) shape(x, g => { g.moveTo(60 + dx - 12, 410); g.quadraticCurveTo(60 + dx - 10, 384, 60 + dx, 372); g.quadraticCurveTo(60 + dx + 10, 384, 60 + dx + 12, 410); g.closePath(); }, C, 2.2, C.fill);
+    shape(x, g => g.ellipse(60, 416, 54, 13, 0, 0, 7), C, 3, C.gold || C.light);
+    for (const dx of [-26, 0, 26]) shape(x, g => { g.moveTo(60 + dx - 12, 410); g.quadraticCurveTo(60 + dx - 10, 384, 60 + dx, 372); g.quadraticCurveTo(60 + dx + 10, 384, 60 + dx + 12, 410); g.closePath(); }, C, 2.2, C.sweet || C.fill);
     /* head, cheeks, crown */
     shape(x, g => { g.moveTo(140, 142); g.bezierCurveTo(136, 70, 264, 70, 260, 142); g.bezierCurveTo(264, 190, 238, 212, 200, 214); g.bezierCurveTo(162, 212, 136, 190, 140, 142); }, C, 3);
-    shape(x, g => { g.moveTo(146, 116); g.lineTo(156, 78); g.lineTo(172, 66); g.lineTo(178, 44); g.lineTo(192, 36); g.lineTo(196, 16); g.lineTo(200, 4); g.lineTo(204, 16); g.lineTo(208, 36); g.lineTo(222, 44); g.lineTo(228, 66); g.lineTo(244, 78); g.lineTo(254, 116); g.quadraticCurveTo(200, 98, 146, 116); g.closePath(); }, C, 3, C.light);
+    shape(x, g => { g.moveTo(146, 116); g.lineTo(156, 78); g.lineTo(172, 66); g.lineTo(178, 44); g.lineTo(192, 36); g.lineTo(196, 16); g.lineTo(200, 4); g.lineTo(204, 16); g.lineTo(208, 36); g.lineTo(222, 44); g.lineTo(228, 66); g.lineTo(244, 78); g.lineTo(254, 116); g.quadraticCurveTo(200, 98, 146, 116); g.closePath(); }, C, 3, C.gold || C.light);
     line(x, g => { g.moveTo(160, 100); g.quadraticCurveTo(200, 88, 240, 100); }, C, 2);
     line(x, g => { g.moveTo(170, 76); g.quadraticCurveTo(200, 66, 230, 76); }, C, 2);
     line(x, g => { g.moveTo(186, 48); g.quadraticCurveTo(200, 42, 214, 48); }, C, 2);
@@ -81,7 +81,7 @@
     lotusBase(x, C); mouse(x, C);
   }
   function lotusBase(x, C) {
-    for (const i of [0, 6, 1, 5, 2, 4, 3]) { const cx = 68 + i * 44; shape(x, g => { g.moveTo(cx - 26, 512); g.quadraticCurveTo(cx - 26, 482, cx, 468); g.quadraticCurveTo(cx + 26, 482, cx + 26, 512); g.closePath(); }, C, 2.6, i === 3 ? C.light : C.fill); line(x, g => { g.moveTo(cx, 500); g.quadraticCurveTo(cx - 2, 486, cx, 478); }, C, 1.4); }
+    for (const i of [0, 6, 1, 5, 2, 4, 3]) { const cx = 68 + i * 44; shape(x, g => { g.moveTo(cx - 26, 512); g.quadraticCurveTo(cx - 26, 482, cx, 468); g.quadraticCurveTo(cx + 26, 482, cx + 26, 512); g.closePath(); }, C, 2.6, i === 3 ? (C.lotusMid || C.light) : (C.lotus || C.fill)); line(x, g => { g.moveTo(cx, 500); g.quadraticCurveTo(cx - 2, 486, cx, 478); }, C, 1.4); }
     line(x, g => { g.moveTo(24, 514); g.lineTo(344, 514); }, C, 4);
   }
   function mouse(x, C) {
@@ -91,20 +91,35 @@
     shape(x, g => { g.moveTo(298, 498); g.quadraticCurveTo(302, 478, 308, 492); g.closePath(); }, C, 2, C.fill);
   }
 
-  /** A canvas holding the figure, tall `px` pixels. line / fill / light are colours. Cached. */
-  function sprite(px, line, fill, light) {
-    px = Math.max(40, Math.round(px)); const key = px + line + fill + light; if (cache.has(key)) return cache.get(key);
-    const k = px / H, c = document.createElement('canvas'); c.width = Math.ceil(W * k); c.height = px; const x = c.getContext('2d'); x.scale(k, k); figure(x, { line, fill, light });
+  /* 'line' is one colour (a watermark); 'colour' is a full temple-painting palette */
+  const COLOUR = { line: '#5a1710', fill: '#f4a53c', light: '#fff1cf', gold: '#f2c230', haloIn: '#fff3d6', petalA: '#e9503f', petalB: '#f7c948', dhoti: '#d6322e', lotus: '#f58fb0', lotusMid: '#ffd0e0', sweet: '#f7c948' };
+  const paletteOf = (mode, col) => mode === 'line' ? { line: col, fill: mix(col, '#ffffff', .8), light: mix(col, '#ffffff', .91) } : COLOUR;
+  /* the temple arch: pillars, a scalloped torana, marigold garlands and Om above, with the figure seated inside */
+  const AW = 520, AH = 640;
+  function arch(x, C) {
+    x.lineJoin = 'round'; x.lineCap = 'round';
+    shape(x, g => { g.moveTo(14, 640); g.lineTo(14, 260); g.bezierCurveTo(14, 20, 506, 20, 506, 260); g.lineTo(506, 640); g.closePath(); }, C, 5, '#7d1f2a');
+    shape(x, g => { g.moveTo(44, 640); g.lineTo(44, 264); g.bezierCurveTo(44, 62, 476, 62, 476, 264); g.lineTo(476, 640); g.closePath(); }, C, 3, '#ffe9bf');
+    for (let i = 0; i < 17; i++) { const a = Math.PI + (i + .5) / 17 * Math.PI, X = 260 + Math.cos(a) * 236, Y = 264 + Math.sin(a) * 226; dot(x, X, Y, 8, '#f2c230'); line(x, g => g.arc(X, Y, 8, 0, 7), C, 2); }
+    for (const px of [14, 476]) { shape(x, g => g.rect(px, 262, 30, 378), C, 3, '#c88a2c'); for (let y = 292; y < 640; y += 46) shape(x, g => g.arc(px + 15, y, 8, 0, 7), C, 2, '#f2c230'); }
+    for (let i = 0; i < 9; i++) { const X = 70 + i * 47.5; shape(x, g => { g.moveTo(X - 24, 76); g.quadraticCurveTo(X - 24, 112, X, 120); g.quadraticCurveTo(X + 24, 112, X + 24, 76); g.closePath(); }, C, 2.5, i % 2 ? '#f2c230' : '#e9503f'); }
+    x.font = 'bold 64px Karma, "Noto Sans Devanagari", serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#7d1f2a'; x.fillText('ॐ', 260, 36); x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+    for (const sd of [0, 1]) { x.save(); if (sd) { x.translate(AW, 0); x.scale(-1, 1); } for (let i = 0; i < 9; i++) { const t = i / 8, X = 58 + t * 128, Y = 300 + Math.sin(t * Math.PI) * 40; dot(x, X, Y, 9, i % 2 ? '#ff9f1c' : '#f2c230'); line(x, g => g.arc(X, Y, 9, 0, 7), C, 1.6); } x.restore(); }
+    const f = .98; x.save(); x.translate((AW - W * f) / 2, 118); x.scale(f, f); figure(x, C); x.restore();
+  }
+  /** A canvas holding the picture, `px` pixels tall. mode: 'line' (one colour), 'colour' (full colour), 'arch' (full colour in a temple arch). */
+  function sprite(px, mode, col) {
+    px = Math.max(40, Math.round(px)); mode = mode || 'line'; col = col || '#7a1020'; const key = px + mode + col; if (cache.has(key)) return cache.get(key);
+    const C = paletteOf(mode, col), arc = mode === 'arch', bw = arc ? AW : W, bh = arc ? AH + 20 : H, k = px / bh, c = document.createElement('canvas');
+    c.width = Math.ceil(bw * k); c.height = px; const x = c.getContext('2d'); x.scale(k, k); x.translate(0, arc ? 4 : 0);
+    if (arc) arch(x, C); else figure(x, C);
     if (cache.size > 12) cache.delete(cache.keys().next().value); cache.set(key, c); return c;
   }
-  /** Draw the figure centred at (cx, cy) with height h and overall opacity a. */
-  function draw(x, cx, cy, h, col, a) {
-    const c = sprite(h * (x.canvas.width > 2000 ? 1 : 1), col, mix(col, '#ffffff', .8), mix(col, '#ffffff', .91)), w = c.width * h / c.height;
-    x.save(); x.globalAlpha = a; x.drawImage(c, cx - w / 2, cy - h / 2, w, h); x.restore();
-  }
+  /** Draw centred at (cx, cy), height h, opacity a. */
+  function draw(x, cx, cy, h, col, a, mode) { const c = sprite(h, mode, col), w = c.width * h / c.height; x.save(); x.globalAlpha = a; x.drawImage(c, cx - w / 2, cy - h / 2, w, h); x.restore(); }
   /** Repeating pattern over the rectangle, with small Om marks in between. */
-  function tile(x, w, h, col, a, size = 150) {
-    const c = sprite(size * 1.6, col, mix(col, '#ffffff', .8), mix(col, '#ffffff', .91)), cw = c.width * size / c.height, gx = size * 1.35, gy = size * 1.28;
+  function tile(x, w, h, col, a, size = 150, mode) {
+    const c = sprite(size * 1.6, mode === 'colour' ? 'colour' : 'line', col), cw = c.width * size / c.height, gx = size * 1.35, gy = size * 1.28;
     x.save(); x.globalAlpha = a;
     for (let r = 0, y = -size * .2; y < h + size; r++, y += gy) for (let X = (r % 2 ? -gx / 2 : 0) + 10; X < w + gx; X += gx) x.drawImage(c, X, y, cw, size);
     x.fillStyle = col; x.font = `${size * .26}px Karma, serif`; x.textAlign = 'center'; x.textBaseline = 'middle';

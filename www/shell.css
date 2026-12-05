@@ -80,3 +80,11 @@ html[data-form=tablet] main{max-width:1000px;margin:0 auto}
 .bio-panel details{border:1px solid var(--line);border-radius:8px;margin-bottom:8px;padding:6px 10px}.bio-panel summary{cursor:pointer;font-weight:600;padding:4px 0}
 .bio-row{display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap}.bio-row>span:first-child{min-width:112px;font-size:13px}.bio-row input[type=text],.bio-row input:not([type]),.bio-row select,.bio-row textarea{flex:1;min-width:0}.bio-row textarea{width:100%}.bio-row.two input{flex:1 1 40%}.bio-chk{display:block;margin:6px 0;font-size:14px}
 @media(max-width:820px){.bio-edit{grid-template-columns:1fr}.bio-left,.bio-preview{max-height:none}}
+
+.bio-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;position:sticky;top:0;z-index:2;background:inherit;padding:2px 0}
+.bio-tab{border:1px solid var(--line,#d8cfc0);background:transparent;color:inherit;border-radius:999px;padding:6px 12px;font:inherit;font-size:.85rem;cursor:pointer;min-height:36px}
+.bio-tab.on{background:var(--green,#1c7c2a);color:#fff;border-color:transparent}
+.bio-cats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.bio-cat{border:1px solid var(--line,#d8cfc0);background:transparent;color:inherit;border-radius:12px;padding:8px 14px;font:inherit;cursor:pointer;min-height:40px}
+.bio-cat.on{background:var(--green,#1c7c2a);color:#fff;border-color:transparent}
+.bio-cat small{display:block;opacity:.75;font-size:.72rem}

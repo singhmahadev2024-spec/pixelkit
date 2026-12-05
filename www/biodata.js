@@ -7,7 +7,7 @@
   /* Indian wedding palettes: [name, main colour, accent, paper] */
   const THEMES = [['Kumkum Red', '#a8111c', '#d9a521', '#fff7e8'], ['Sindoor & Gold', '#c1272d', '#e6b325', '#fffaf0'], ['Haldi Gold', '#b8740a', '#7a1f1f', '#fffbea'], ['Mehendi Green', '#3b6a1f', '#c99a2e', '#f8faee'], ['Peacock Blue', '#0b5f7a', '#d9a441', '#f1fafb'], ['Rani Pink', '#c2185b', '#d9a93f', '#fff5f8'], ['Marigold', '#d9640b', '#8b1a1a', '#fff8ee'], ['Banarasi Purple', '#5b2a86', '#d9a73a', '#faf6ff'], ['Temple Maroon', '#6d0f1a', '#d4a84b', '#fdf3e3'], ['Lotus Pink', '#c94672', '#b88a2e', '#fff7f9'], ['Kanjivaram Green', '#0f5a3c', '#d7a62e', '#fbf8ec'], ['Vermilion & Cream', '#cf3a24', '#5a2a14', '#fff6ea'], ['Pichwai Teal', '#0d6b6e', '#e3a63b', '#f4fbf9'], ['Saffron', '#e0700c', '#7a1e1e', '#fffaf2'], ['Royal Maroon', '#7a1020', '#c9a24a', '#fffaf0'], ['Navy & Gold', '#12284c', '#d4af37', '#f8f9fc'], ['Gulaal Magenta', '#a8135a', '#e0b04a', '#fff4f9'], ['Chandan Sandal', '#8a5a2b', '#b8860b', '#fdf6ea'], ['Emerald Zari', '#0b5d4b', '#e0b84a', '#f6fbf8'], ['Mogra White & Red', '#b3202a', '#8a6d1d', '#ffffff']].map(([n, pri, acc, bg]) => ({ n, pri, acc, bg, ink: '#2a1a14' }));
   const LAYOUTS = [['Classic Band', 'band', 'bar', 1], ['Side Panel Left', 'sideL', 'underline', 1], ['Round Photo Banner', 'banner', 'card', 1], ['Elegant Centre', 'center', 'underline', 2], ['Side Panel Right', 'sideR', 'bar', 1], ['Minimal Serif', 'minimal', 'underline', 1], ['Band Cards', 'band', 'card', 2], ['Centre Pills', 'center', 'pill', 1], ['Minimal Accent', 'minimal', 'accent', 2], ['Traditional', 'trad', 'underline', 1], ['No photo: Centre', 'npC', 'underline', 1], ['No photo: Band', 'npB', 'card', 1], ['No photo: Side Panel', 'npS', 'bar', 1], ['No photo: Two Columns', 'npC', 'pill', 2]].map(([n, head, sec, cols]) => ({ n, head, sec, cols, photo: !/^np/.test(head) }));
-  const DECORS = ['Plain', 'Thin border', 'Double border', 'Corner ornaments', 'Wave ribbons', 'Ganesha full-page', 'Ganesha pattern', 'Ganesha + corners'];
+  const DECORS = ['Plain', 'Thin border', 'Double border', 'Corner ornaments', 'Wave ribbons', 'Ganesha full colour', 'Ganesha pattern', 'Ganesha in temple arch'];
   const FONTS = [['Georgia', 'Georgia, serif', 'Georgia, serif'], ['Palatino', '"Palatino Linotype", Palatino, "Book Antiqua", serif', '"Palatino Linotype", Palatino, "Book Antiqua", serif'], ['Trebuchet', '"Trebuchet MS", Tahoma, sans-serif', '"Trebuchet MS", Tahoma, sans-serif'], ['Georgia + Verdana', 'Georgia, serif', 'Verdana, Geneva, sans-serif'], ['Times + Arial', '"Times New Roman", Times, serif', 'Arial, Helvetica, sans-serif']];
   const NL = LAYOUTS.length, TPD = NL * 20, COUNT = TPD * 8;
   const tplOf = i => { i = Math.max(0, Math.min(COUNT - 1, i | 0)); const L = i % NL, T = Math.floor(i / NL) % 20, Dx = Math.floor(i / TPD), D = Dx < 3 ? 5 + Dx : Dx - 3, F = (L + T + D) % 5; return { i, L, T, D, F, layout: LAYOUTS[L], theme: THEMES[T], decor: D, font: FONTS[F], name: `${LAYOUTS[L].n} · ${THEMES[T].n} · ${DECORS[D]}` }; };
@@ -15,13 +15,14 @@
   /* Lord Ganesha: 'auto' follows the template (decorations 6-8); the editor can add him to any template */
   const SANSKRIT = '॥ श्री गणेशाय नमः ॥';
   const ganMode = (st, tpl) => { const m = st.gan || 'auto'; return m !== 'auto' ? m : tpl.decor === 5 || tpl.decor === 7 ? 'full' : tpl.decor === 6 ? 'tile' : 'none'; };
+  const ganStyle = (st, tpl) => { const m = st.ganStyle || 'auto'; return m !== 'auto' ? m : tpl.decor === 7 ? 'arch' : tpl.decor === 5 ? 'colour' : 'line'; };
   const invOf = (st, tpl) => { const t = st.invoke === 'custom' ? st.invokeText : st.invoke; return ganMode(st, tpl) !== 'none' && (!t || /ganesh/i.test(t)) ? SANSKRIT : t; };
   const DEV = /[\u0900-\u097F]/, invFont = (t, px, fam) => DEV.test(t) ? `bold ${Math.round(px * 1.45)}px Karma, Kalam, "Noto Sans Devanagari", sans-serif` : `italic ${px}px ${fam}`;
   const HI = { 'Marriage Biodata': 'विवाह बायोडाटा', 'Personal Details': 'व्यक्तिगत विवरण', 'Education & Career': 'शिक्षा और व्यवसाय', 'Family Details': 'पारिवारिक विवरण', 'About Me': 'मेरे बारे में', 'Partner Expectations': 'जीवनसाथी से अपेक्षाएँ', 'Contact Details': 'संपर्क विवरण', 'Date of Birth': 'जन्म तिथि', 'Time of Birth': 'जन्म समय', 'Place of Birth': 'जन्म स्थान', 'Height': 'ऊँचाई', 'Complexion': 'रंग', 'Blood Group': 'रक्त समूह', 'Marital Status': 'वैवाहिक स्थिति', 'Religion': 'धर्म', 'Caste': 'जाति', 'Gotra': 'गोत्र', 'Rashi': 'राशि', 'Nakshatra': 'नक्षत्र', 'Manglik': 'मांगलिक', 'Diet': 'आहार', 'Education': 'शिक्षा', 'Occupation': 'व्यवसाय', 'Company': 'कंपनी', 'Annual Income': 'वार्षिक आय', 'Work Location': 'कार्य स्थान', "Father's Name": 'पिता का नाम', "Father's Occupation": 'पिता का व्यवसाय', "Mother's Name": 'माता का नाम', "Mother's Occupation": 'माता का व्यवसाय', 'Brothers': 'भाई', 'Sisters': 'बहन', 'Family Type': 'परिवार का प्रकार', 'Family Status': 'पारिवारिक स्थिति', 'Native Place': 'मूल निवास', 'Address': 'पता', 'Phone': 'फ़ोन', 'Email': 'ईमेल' };
   const INVOKE = [['', 'None'], ['|| Shree Ganeshaya Namah ||', 'Shree Ganeshaya Namah'], ['॥ श्री गणेशाय नमः ॥', 'श्री गणेशाय नमः (Hindi)'], ['ॐ', 'Om'], ['|| Jai Shree Krishna ||', 'Jai Shree Krishna'], ['Bismillah ir-Rahman ir-Rahim', 'Bismillah'], ['Ik Onkar', 'Ik Onkar'], ['custom', 'Write my own…']];
   const R = (l, v = '') => ({ l, v });
   const defaults = () => ({
-    v: 1, lang: 'en', title: 'Marriage Biodata', name: '', invoke: '|| Shree Ganeshaya Namah ||', invokeText: '', photo: '', photoCfg: { shape: 'auto', zoom: 100, x: 0, y: 0, bgOn: false, bgc: '#ffffff' }, font: 'auto', gan: 'auto', gOp: 11.5, paper: '', ink: '', secStyle: 'auto', cols: 'auto', border: 'auto', lh: 100, lw: 40, fontScale: 100, auto: true, hideEmpty: true, pri: '', acc: '', touched: false,
+    v: 1, lang: 'en', title: 'Marriage Biodata', name: '', invoke: '|| Shree Ganeshaya Namah ||', invokeText: '', photo: '', photoCfg: { shape: 'auto', zoom: 100, x: 0, y: 0, bgOn: false, bgc: '#ffffff' }, font: 'auto', gan: 'auto', ganStyle: 'auto', gOp: 11.5, partPages: false, paper: '', ink: '', secStyle: 'auto', cols: 'auto', border: 'auto', lh: 100, lw: 40, fontScale: 100, auto: true, hideEmpty: true, pri: '', acc: '', touched: false,
     sections: [
       { id: 's1', title: 'Personal Details', show: true, rows: ['Date of Birth', 'Time of Birth', 'Place of Birth', 'Height', 'Complexion', 'Blood Group', 'Marital Status', 'Religion', 'Caste', 'Gotra', 'Rashi', 'Nakshatra', 'Manglik', 'Diet'].map(l => R(l)) },
       { id: 's2', title: 'Education & Career', show: true, rows: ['Education', 'Occupation', 'Company', 'Annual Income', 'Work Location'].map(l => R(l)) },
@@ -63,8 +64,11 @@
     const secs = st.sections.filter(s => s.show);
     const rowsOf = s => s.rows.filter(r => !st.hideEmpty || String(r.v).trim());
     const flowSecs = secs.filter(s => !(sideContact && s.contact));
+    let placed = false;
     for (const s of flowSecs) {
       const rows = rowsOf(s); if (!rows.length) continue;
+      if (st.partPages && placed) { const cp = regs[ri].page; while (regs[ri].page === cp) nextRegion(); }
+      placed = true;
       const hh = style === 'pill' ? fs * 2.3 : fs * 2.15, title = tr(st, s.title), lw = Math.min(regs[ri].w * .4, 300 * sc + 40);
       const meas = (r, w) => { x.font = `bold ${fs}px ${fam.body}`; const ll = s.text ? [] : wrap(x, tr(st, r.l), lw - 14); x.font = `${fs}px ${fam.body}`; const vl = wrap(x, r.v, s.text ? w : w - lw - 10); return { ll, vl, h: Math.max(ll.length, vl.length, 1) * lh + fs * .5 }; };
       let firstRow = meas(rows[0], regs[ri].w); if (y + hh + firstRow.h > regs[ri].y + regs[ri].h && y > regs[ri].y + 4) nextRegion();
@@ -107,8 +111,8 @@
     const C = colsOf(st, tpl), g = P.g, fam = fontOf(st, tpl), L = tpl.layout, fs = P.fs;
     x.fillStyle = C.bg; x.fillRect(0, 0, PW, PH); x.textBaseline = 'alphabetic'; x.textAlign = 'left';
     const gm = ganMode(st, tpl);
-    if (gm === 'tile' && window.GANESHA) GANESHA.tile(x, PW, PH, C.pri, (st.gOp || 11.5) * .0087, 150);
-    else if (gm === 'full' && window.GANESHA) { const mx = g.sbW ? (g.head === 'sideL' ? g.sideX + g.sbW + (PW - g.sideX - g.sbW) / 2 : g.sideX / 2) : PW / 2; GANESHA.draw(x, mx, PH / 2 + 10, PH * .9, C.pri, (st.gOp || 11.5) / 100); }
+    if (gm === 'tile' && window.GANESHA) GANESHA.tile(x, PW, PH, C.pri, (st.gOp || 11.5) * .0087 * (ganStyle(st, tpl) === 'line' ? 1 : 1.6), 150, ganStyle(st, tpl));
+    else if (gm === 'full' && window.GANESHA) { const mx = g.sbW ? (g.head === 'sideL' ? g.sideX + g.sbW + (PW - g.sideX - g.sbW) / 2 : g.sideX / 2) : PW / 2; { const gs = ganStyle(st, tpl); GANESHA.draw(x, mx, PH / 2 + 10, PH * (gs === 'arch' ? .94 : .9), C.pri, (st.gOp || 11.5) / 100 * (gs === 'line' ? 1 : 1.9), gs); }; }
     if (g.sbW) { x.fillStyle = C.pri; x.fillRect(g.sideX, 0, g.sbW, PH); x.fillStyle = C.acc; x.fillRect(g.sideX + (g.head === 'sideL' ? g.sbW - 8 : 0), 0, 8, PH); }
     decor(x, tpl, C, g, page, st);
     const invText = invOf(st, tpl), title = tr(st, st.title), name = st.name || 'Full Name';
@@ -149,7 +153,7 @@
   async function renderPages(st, tpl, f = 1) {
     try { await Promise.all([document.fonts.load('bold 24px Karma', SANSKRIT), document.fonts.load('30px Karma', 'ॐ')]); } catch (e) { }
     const img = await loadImg(st.photoShown || st.photo); let P = null, sc = Math.max(.5, st.fontScale / 100);
-    if (st.auto) { for (let s = Math.min(1.2, sc * 1.2); s >= .62; s -= .04) { P = plan(st, tpl, s, mctx); if (P.pages === 1) break; } if (P.pages > 1) P = plan(st, tpl, .8, mctx); } else P = plan(st, tpl, sc, mctx);
+    if (st.auto && !st.partPages) { for (let s = Math.min(1.2, sc * 1.2); s >= .62; s -= .04) { P = plan(st, tpl, s, mctx); if (P.pages === 1) break; } if (P.pages > 1) P = plan(st, tpl, .8, mctx); } else P = plan(st, tpl, sc, mctx);
     const pages = []; for (let p = 0; p < P.pages; p++) { const c = document.createElement('canvas'); c.width = PW * f; c.height = PH * f; const x = c.getContext('2d'); x.scale(f, f); paintPage(x, st, tpl, P, p, img); pages.push(c); } return pages;
   }
 
@@ -164,19 +168,21 @@
   async function refreshPhoto() { if (!state.photo) { state.photoShown = ''; return; } if (!state.photoCfg.bgOn) { state.photoShown = ''; return; } const c = await dataToCanvas(state.photo), cut = await cutOut(c, { method: 'person', tol: 40, edge: -1, soft: 1.5, clean: true }), out = placeOnBackground(cut, { style: 'solid', bgc: state.photoCfg.bgc === 'custom' ? '#ffffff' : state.photoCfg.bgc, custom: state.photoCfg.bgc }); state.photoShown = out.toDataURL('image/jpeg', .9); }
 
   /* ---------- gallery ---------- */
-  let galleryEl, page = 0, flt = { L: '', T: '', D: '', P: '' };
+  let galleryEl, page = 0, flt = { L: '', T: '', D: '', P: '' }, catF = {};
   const PER = 20;
   window.renderBiodataHome = function (box) {
     galleryEl = box; box.innerHTML = '';
     const sel = (key, label, opts) => el('label', { className: 'bio-f' }, label + ' ', el('select', { onchange: e => { flt[key] = e.target.value; page = 0; renderGrid(); }, value: flt[key] }, el('option', { value: '', textContent: 'All' }), ...opts.map((o, i) => el('option', { value: String(i), textContent: o, selected: String(i) === flt[key] }))));
-    const head = el('div', { className: 'bio-head' }, el('h2', { textContent: 'Matrimonial Biodata Maker' }), el('p', { className: 'muted', textContent: '1,000 ready templates. Pick one, type your details, change colours and fonts, preview, and save as PDF, PNG or JPG. Your details stay in this browser and are never uploaded.' }));
+    const head = el('div', { className: 'bio-head' }, el('h2', { textContent: 'Matrimonial Biodata Maker' }), el('p', { className: 'muted', textContent: '' + COUNT.toLocaleString('en-IN') + ' ready templates. Pick one, type your details, change colours and fonts, preview, and save as PDF, PNG or JPG. Your details stay in this browser and are never uploaded.' }));
     const tools = el('div', { className: 'bio-tools' }, sel('L', 'Layout', LAYOUTS.map(l => l.n)), sel('T', 'Colour', THEMES.map(t => t.n)), sel('D', 'Decoration', DECORS), sel('P', 'Photo', ['With photo', 'No photo']),
       el('label', { className: 'bio-f' }, 'Go to # ', el('input', { type: 'number', min: 1, max: COUNT, style: 'width:80px', placeholder: '1-' + COUNT, onkeydown: e => { if (e.key === 'Enter' && e.target.value) openEditor(+e.target.value - 1); } })),
       el('button', { type: 'button', className: 'primary', textContent: state.touched ? 'Continue my biodata' : 'Start with template 1', onclick: () => openEditor(+(localStorage.getItem(KEY + '.tpl') || 0)) }));
     const grid = el('div', { className: 'bio-grid', id: 'bio-grid' }), pager = el('div', { className: 'bio-pager', id: 'bio-pager' });
-    box.append(head, tools, grid, pager); renderGrid();
+    const CATS = [['All templates', {}], ['Ganesha: full colour', { D: '5' }], ['Ganesha: temple arch', { D: '7' }], ['Ganesha: pattern', { D: '6' }], ['Traditional (no Ganesha)', { D: '0,1,2,3,4' }], ['With photo', { P: '0' }], ['No photo', { P: '1' }]];
+    const cats = el('div', { className: 'bio-cats', role: 'tablist' }, ...CATS.map(([n, f], i) => { const on = JSON.stringify(f) === JSON.stringify(catF); let c = 0; const keep = flt; flt = { L: '', T: '', D: '', P: '', ...f }; c = filtered().length; flt = keep; return el('button', { type: 'button', className: 'bio-cat' + (on ? ' on' : ''), role: 'tab', 'aria-selected': String(on), onclick: () => { catF = f; flt = { L: '', T: '', D: '', P: '', ...f }; page = 0; box.innerHTML = ''; window.renderBiodataHome(box); } }, n, el('small', { textContent: c + ' templates' })); }));
+    box.append(head, cats, tools, grid, pager); renderGrid();
   };
-  function filtered() { const out = []; for (let i = 0; i < COUNT; i++) { const t = tplOf(i); if ((flt.L === '' || t.L === +flt.L) && (flt.T === '' || t.T === +flt.T) && (flt.D === '' || t.D === +flt.D) && (!flt.P || (flt.P === '0') === t.layout.photo)) out.push(i); } return out; }
+  function filtered() { const out = []; for (let i = 0; i < COUNT; i++) { const t = tplOf(i); if ((flt.L === '' || t.L === +flt.L) && (flt.T === '' || t.T === +flt.T) && (flt.D === '' || String(flt.D).split(',').includes(String(t.D))) && (!flt.P || (flt.P === '0') === t.layout.photo)) out.push(i); } return out; }
   async function renderGrid() {
     const grid = galleryEl.querySelector('#bio-grid'), pager = galleryEl.querySelector('#bio-pager'), list = filtered(), pages = Math.max(1, Math.ceil(list.length / PER)); page = Math.min(page, pages - 1); grid.innerHTML = ''; pager.innerHTML = '';
     const data = state.touched ? state : sample(); if (!data.photo) data.photoShown = '';
@@ -197,12 +203,23 @@
     const chk = (obj, k, label) => el('label', { className: 'bio-chk' }, el('input', { type: 'checkbox', checked: !!obj[k], onchange: e => { obj[k] = e.target.checked; change(); } }), ' ' + label);
     const sel = (obj, k, opts, after) => el('select', { onchange: e => { obj[k] = e.target.value; after ? after() : change(); } }, ...opts.map(([v, n]) => el('option', { value: v, textContent: n, selected: String(obj[k]) === String(v) })));
     const panel = el('div', { className: 'bio-panel' });
+    let partTab = 0;
+    /* the long form is split into parts: one tab for your name and photo, one for the design, one for each section of the biodata */
+    function tabify() {
+      const k = [...panel.children], secN = state.sections.length, groups = [['Name & photo', [k[0], k[3]]], ['Design', [k[1], k[2]]]];
+      state.sections.forEach((s, i) => groups.push([s.title || 'Part ' + (i + 1), [k[4 + i]]]));
+      groups.push(['Add part', [k[k.length - 1]]]);
+      partTab = Math.min(partTab, groups.length - 1);
+      const bar = el('div', { className: 'bio-tabs', role: 'tablist' }, ...groups.map(([n], i) => el('button', { type: 'button', className: 'bio-tab' + (i === partTab ? ' on' : ''), role: 'tab', 'aria-selected': String(i === partTab), textContent: n, onclick: () => { partTab = i; build(); } })));
+      const foot = el('div', { className: 'bio-row' }, partTab > 0 ? el('button', { type: 'button', className: 'ghost', textContent: '← Back', onclick: () => { partTab--; build(); } }) : '', partTab < groups.length - 1 ? el('button', { type: 'button', className: 'btn', textContent: 'Next part →', onclick: () => { partTab++; build(); } }) : '');
+      panel.innerHTML = ''; panel.append(bar, ...groups[partTab][1].filter(Boolean).map(n => { if (n.tagName === 'DETAILS') n.open = true; return n; }), foot);
+    }
     function build() {
       panel.innerHTML = '';
       const tp = el('details', { open: true }, el('summary', { textContent: 'Design' }),
         field('Language of labels', sel(state, 'lang', [['en', 'English'], ['hi', 'हिन्दी (Hindi)']])), field('Heading', inp(state, 'title')), field('Blessing line', sel(state, 'invoke', INVOKE, () => { build(); change(); })), state.invoke === 'custom' ? field('Your blessing line', inp(state, 'invokeText')) : '',
         field('Main colour', el('span', {}, inp(state, 'pri', 'color', { value: state.pri || tplOf(tplIndex).theme.pri }), ' ', el('button', { type: 'button', className: 'linkbtn', textContent: 'Use template colours', onclick: () => { state.pri = ''; state.acc = ''; build(); change(); } }))), field('Accent colour', inp(state, 'acc', 'color', { value: state.acc || tplOf(tplIndex).theme.acc })),
-        field('Lord Ganesha picture', sel(state, 'gan', [['auto', 'Follow the template'], ['none', 'None'], ['full', 'Big picture on the whole page'], ['tile', 'Repeating pattern']])), field('Font', sel(state, 'font', [['auto', 'Template default'], ...FONTS.map((f, k) => [String(k), f[0]])])), chk(state, 'auto', 'Fit everything on one page automatically'), field('Text size', inp(state, 'fontScale', 'range', { min: 60, max: 130 })), chk(state, 'hideEmpty', 'Hide rows I leave empty'));
+        field('Lord Ganesha picture', sel(state, 'gan', [['auto', 'Follow the template'], ['none', 'None'], ['full', 'Big picture on the whole page'], ['tile', 'Repeating pattern']])), field('Ganesha style', sel(state, 'ganStyle', [['auto', 'Follow the template'], ['colour', 'Full colour painting'], ['arch', 'Full colour in a temple arch'], ['line', 'One-colour line art']])), field('Font', sel(state, 'font', [['auto', 'Template default'], ...FONTS.map((f, k) => [String(k), f[0]])])), chk(state, 'auto', 'Fit everything on one page automatically'), field('Text size', inp(state, 'fontScale', 'range', { min: 60, max: 130 })), chk(state, 'hideEmpty', 'Hide rows I leave empty'));
       const mo = el('details', {}, el('summary', { textContent: 'More design options' }),
         field('Section heading style', sel(state, 'secStyle', [['auto', 'Template default'], ['bar', 'Coloured bar'], ['underline', 'Underline'], ['card', 'Soft card'], ['pill', 'Pill'], ['accent', 'Accent mark']])),
         field('Columns', sel(state, 'cols', [['auto', 'Template default'], ['1', 'One column'], ['2', 'Two columns']])),
@@ -210,6 +227,7 @@
         field('Paper colour', el('span', {}, inp(state, 'paper', 'color', { value: state.paper || tplOf(tplIndex).theme.bg }), ' ', el('button', { type: 'button', className: 'linkbtn', textContent: 'Reset', onclick: () => { state.paper = ''; state.ink = ''; build(); change(); } }))),
         field('Text colour', inp(state, 'ink', 'color', { value: state.ink || tplOf(tplIndex).theme.ink })),
         field('Ganesha picture strength', inp(state, 'gOp', 'range', { min: 3, max: 30, step: 0.5 })),
+        chk(state, 'partPages', 'Start each part (section) on its own page'),
         field('Line spacing', inp(state, 'lh', 'range', { min: 80, max: 150 })),
         field('Label column width', inp(state, 'lw', 'range', { min: 25, max: 60 })));
       const ph = el('details', { open: true }, el('summary', { textContent: 'Photo' }),
@@ -228,6 +246,7 @@
         panel.append(d);
       });
       panel.append(el('div', { className: 'bio-row' }, el('button', { type: 'button', className: 'ghost', textContent: '+ Add a section', onclick: () => { state.sections.push({ id: 's' + Date.now(), title: 'New section', show: true, rows: [{ l: 'Detail', v: '' }] }); build(); change(); } })));
+      tabify();
     }
     const exportAs = async kind => { status.textContent = 'Preparing…'; try { const pages = await renderPages(state, tplOf(tplIndex), 2), base = (state.name || 'biodata').trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '_') || 'biodata';
         if (kind === 'pdf') { const jp = []; for (const c of pages) { const b = await blobOf(c, 'image/jpeg', .93); jp.push({ jpeg: new Uint8Array(await b.arrayBuffer()), w: c.width, h: c.height, pw: 595.28, ph: 841.89, x: 0, y: 0, dw: 595.28, dh: 841.89 }); } download(Lib.buildPdf(jp), base + '_biodata.pdf'); }
