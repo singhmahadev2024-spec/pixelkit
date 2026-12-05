@@ -14,7 +14,7 @@
   const vid = LS('pk-vid') || (LS('pk-vid', rid()), LS('pk-vid')), sid = rid();
   let notice = +LS('pk-notice') || 1, consent = (() => { try { return JSON.parse(LS('pk-consent') || 'null'); } catch { return null; } })();
   let queue = []; try { queue = JSON.parse(LS('pk-q') || '[]'); } catch { }
-  const allowed = () => !!API && !(consent && consent.ok === false); // on by default; a user can still opt out in Privacy & data
+  const allowed = () => !!API && (!window.PKMode || PKMode.net()) && !(consent && consent.ok === false); // on by default; a user can still opt out in Privacy & data
   const saveQ = () => LS('pk-q', JSON.stringify(queue.slice(-200)));
   let timer = 0, flushing = false, fails = 0;
   const backoff = () => Math.min(300000, 2000 * 2 ** Math.min(fails, 8));

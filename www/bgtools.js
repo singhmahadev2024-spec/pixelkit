@@ -71,7 +71,7 @@ async function cutOut(c, o) {
   else if (o.method === 'colour') m = colourKeyMask(wc, o.pick, tol);
   else m = plainMask(wc, tol);
   let a = alphaOf(m);
-  if (o.method === 'person') a = refineByColour(a, wc.getContext('2d').getImageData(0, 0, w, h).data, w, h, tol);   // the AI mask is rough: snap its edge to the real picture
+  if (o.method === 'person') for (let i = 0; i < a.length; i++) { let v = Math.min(1, Math.max(0, (a[i] / 255 - .38) / .26)); a[i] = Math.round(255 * v * v * (3 - 2 * v)); }   // the AI mask is small and soft: sharpen its edge after scaling up
   if (o.clean && o.method !== 'colour') a = despeckle(a, w, h);
   a = shiftEdge(a, w, h, (+o.edge || 0) * Math.max(1, Math.max(w, h) / 1200));
   let mask = maskFrom(a, w, h);
@@ -96,7 +96,7 @@ function placeOnBackground(cut, o) {
   return out;
 }
 
-const BG_METHODS = [['person', 'People (on-device AI)'], ['plain', 'Plain background (one colour)'], ['soft', 'Soft or uneven background'], ['colour', 'Remove a chosen colour']];
+const BG_METHODS = [['person', 'Smart AI: people, cars, products, logos (on-device)'], ['plain', 'Plain background (one colour)'], ['soft', 'Soft or uneven background'], ['colour', 'Remove a chosen colour']];
 const bgFields = () => [
   { k: 'method', label: 'What is behind the subject?', type: 'select', def: 'person', options: BG_METHODS },
   { k: 'tol', label: 'Sensitivity', type: 'range', min: 10, max: 120, def: 40 },

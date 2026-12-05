@@ -20,7 +20,9 @@
   /* ---------- website: service worker ---------- */
   let reg = null, hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller), shown = false;
   function webReady() { if (shown) return; shown = true; banner('A new version of Sutrapix is ready.', [{ label: 'Reload now', primary: true, run: () => location.reload() }, { label: 'Later' }]); }
+  const offline = manual => { if (window.PKMode && !PKMode.net()) { if (manual) say('Offline mode is on. Switch to Automatic or Online in Settings to check for updates.'); return true; } return false; };
   async function webCheck(manual) {
+    if (offline(manual)) return 'offline';
     if (!('serviceWorker' in navigator)) { if (manual) say('This browser keeps Sutrapix current automatically.'); return 'none'; }
     try {
       reg = reg || await navigator.serviceWorker.getRegistration(); if (!reg) { if (manual) say('You are using the latest version.'); return 'latest'; }
@@ -38,6 +40,7 @@
 
   /* ---------- Android: newest release on GitHub ---------- */
   async function androidCheck(manual) {
+    if (offline(manual)) return 'offline';
     const repo = CFG.repo; if (!/^[\w.-]+\/[\w.-]+$/.test(repo || '')) { if (manual) say('No update source is set up.'); return 'none'; }
     try {
       const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 12000);
@@ -54,7 +57,7 @@
   }
 
   /* ---------- desktop: handled by the app itself ---------- */
-  async function desktopCheck() { try { await window.pkDesktop.checkUpdates(); } catch { say('Could not check for updates.'); } return 'done'; }
+  async function desktopCheck() { if (offline(true)) return 'offline'; try { await window.pkDesktop.checkUpdates(); } catch { say('Could not check for updates.'); } return 'done'; }
 
   const check = manual => kind === 'android' ? androidCheck(!!manual) : kind === 'desktop' ? desktopCheck() : webCheck(!!manual);
   window.PKUpdate = { check, mode: kind === 'android' ? 'GitHub releases' : kind === 'desktop' ? 'Built-in updater' : 'Automatic' };

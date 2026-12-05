@@ -16,7 +16,7 @@ function readConfig() {
 }
 /** strict CSP: no remote scripts, no eval. 'wasm-unsafe-eval' + blob workers are needed by OCR/PDF engines. */
 function csp(api) {
-  const conn = ["'self'", 'blob:', 'data:'].concat(/^https?:\/\//.test(api) ? [api] : []).join(' ');
+  const conn = ["'self'", 'blob:', 'data:', 'https://cdn.jsdelivr.net', 'https://raw.githubusercontent.com'].concat(/^https?:\/\//.test(api) ? [api] : []).join(' ');
   return ["default-src 'none'", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:", "worker-src 'self' blob:", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:", `connect-src ${conn}`, "media-src 'self' blob:", "frame-src blob:", "object-src 'none'", "base-uri 'none'", "form-action 'none'"].join('; ');
 }
 module.exports = { ROOT, WWW, SCHEME, HOST, ORIGIN, FILE_EXT, MIME, MAX_OPEN_BYTES, MAX_SAVE_BYTES, readConfig, csp };

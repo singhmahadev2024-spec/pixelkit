@@ -6,6 +6,7 @@
 const loadScript = src => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(new Error('Could not load ' + src)); document.head.append(s); });
 let segEngine = null;
 async function segMask(c) {
+  if (window.BGAI) { try { return await BGAI.mask(c); } catch (e) { console.warn('Background AI failed, using the people model:', e); } }
   if (!segEngine) {
     if (!window.SelfieSegmentation) await loadScript('vendor/mp/selfie_segmentation.js');
     const seg = new SelfieSegmentation({ locateFile: f => new URL('vendor/mp/' + f, document.baseURI).href });

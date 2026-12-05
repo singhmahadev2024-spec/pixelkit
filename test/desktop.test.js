@@ -4,8 +4,8 @@ const { safeName, freeName } = require('../desktop/main/util'), C = require('../
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pkd-'));
 assert.equal(safeName('../../etc/passwd'), 'passwd'); assert.equal(safeName('a<b>:c?.pdf'), 'a_b__c_.pdf'); assert.equal(safeName(''), 'file'); assert.equal(safeName('.hidden'), 'hidden');
 fs.writeFileSync(path.join(tmp, 'a.pdf'), 'x'); assert.equal(path.basename(freeName(tmp, 'a.pdf')), 'a (1).pdf'); assert.equal(path.basename(freeName(tmp, 'new.pdf')), 'new.pdf');
-const csp = C.csp('https://x.example'); assert.ok(/connect-src 'self' blob: data: https:\/\/x\.example/.test(csp)); assert.ok(!/unsafe-eval(?!')/.test(csp.replace("'wasm-unsafe-eval'", ''))); assert.ok(/object-src 'none'/.test(csp)); assert.ok(!/connect-src[^;]*\*/.test(csp));
-assert.ok(!/https?:/.test(C.csp('').split('connect-src')[1]), 'no remote connections when offline');
+const csp = C.csp('https://x.example'); assert.ok(/connect-src 'self' blob: data: https:\/\/cdn\.jsdelivr\.net https:\/\/raw\.githubusercontent\.com https:\/\/x\.example/.test(csp)); assert.ok(!/unsafe-eval(?!')/.test(csp.replace("'wasm-unsafe-eval'", ''))); assert.ok(/object-src 'none'/.test(csp)); assert.ok(!/connect-src[^;]*\*/.test(csp));
+assert.ok(!/https?:\/\/(?!cdn\.jsdelivr\.net|raw\.githubusercontent\.com)/.test(C.csp('').split('connect-src')[1]), 'only the model download hosts are allowed when no server is set');
 const s = new Store(path.join(tmp, 's.json'), { saveMode: 'ask' }); s.set({ saveDir: '/x' }); assert.equal(new Store(path.join(tmp, 's.json'), {}).get('saveDir'), '/x'); fs.writeFileSync(path.join(tmp, 'bad.json'), '{oops'); assert.equal(new Store(path.join(tmp, 'bad.json'), { a: 1 }).get('a'), 1);
 fs.writeFileSync(path.join(tmp, 'p.PDF'), '%PDF'); fs.writeFileSync(path.join(tmp, 'n.exe'), 'x');
 assert.deepEqual(pickFiles([path.join(tmp, 'p.PDF'), path.join(tmp, 'n.exe'), '--flag', path.join(tmp, 'missing.png')]).map(p => path.basename(p)), ['p.PDF']);
