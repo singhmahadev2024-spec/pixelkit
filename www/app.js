@@ -23,7 +23,7 @@ const el = (tag, props = {}, ...kids) => {
 };
 
 /* ---------- state ---------- */
-const S = { section: 'img', bank: { img: [], pdf: [], more: [], suite: [], studio: [] }, files: [], tool: null, o: {}, results: [], crop: { x: .1, y: .1, w: .8, h: .8 }, urls: [], busy: false };
+const S = { section: 'img', bank: { img: [], pdf: [], more: [], suite: [], studio: [], bgs: [] }, files: [], tool: null, o: {}, results: [], crop: { x: .1, y: .1, w: .8, h: .8 }, urls: [], busy: false };
 
 /* ---------- canvas helpers ---------- */
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
@@ -365,10 +365,10 @@ const TOOLS = [
 function buildSidebar() {
   const nav = $('#nav'); nav.textContent = '';
   const q = ($('#search').value || '').trim().toLowerCase();
-  nav.append(el('button', { className: 'nav-btn' + (!S.tool ? ' on' : ''), id: 'nav-all', textContent: 'All ' + ({ img: 'image', pdf: 'PDF', more: 'quick', suite: 'PDF suite', studio: 'Studio' }[S.section]) + ' tools', onclick: showCatalog }));
+  nav.append(el('button', { className: 'nav-btn' + (!S.tool ? ' on' : ''), id: 'nav-all', textContent: 'All ' + ({ img: 'image', pdf: 'PDF', more: 'quick', suite: 'PDF suite', studio: 'Studio', bgs: 'background' }[S.section]) + ' tools', onclick: showCatalog }));
   const list = TOOLS.filter(t => (t.section === S.section || (t.section === 'both' && (S.section === 'img' || S.section === 'pdf'))) && (!q || (t.name + ' ' + t.desc).toLowerCase().includes(q)));
   const ORDER = ['Resize to a size', 'Compress to a file size', 'Passport & ID photos', 'Exam photos & signatures', 'Signature makers', 'Effects', 'Retouch & blur', 'DPI & quality', 'Combine & layout', 'Compress & Resize', 'Size', 'Merge & Split', 'Organize', 'Photo', 'Edit', 'Edit, Sign & Fill', 'Stamp & Number', 'Convert from PDF', 'Convert to PDF', 'Convert', 'Shipping labels', ...(typeof SUITE_ORDER !== 'undefined' ? SUITE_ORDER : [])];
-  [...new Set(list.map(t => t.group))].sort((a, b) => S.section === 'suite' ? SUITE_ORDER.indexOf(a) - SUITE_ORDER.indexOf(b) : S.section === 'studio' ? STUDIO_ORDER.indexOf(a) - STUDIO_ORDER.indexOf(b) : ORDER.indexOf(a) - ORDER.indexOf(b)).forEach(g => {
+  [...new Set(list.map(t => t.group))].sort((a, b) => S.section === 'suite' ? SUITE_ORDER.indexOf(a) - SUITE_ORDER.indexOf(b) : S.section === 'studio' ? STUDIO_ORDER.indexOf(a) - STUDIO_ORDER.indexOf(b) : S.section === 'bgs' ? BGS_ORDER.indexOf(a) - BGS_ORDER.indexOf(b) : ORDER.indexOf(a) - ORDER.indexOf(b)).forEach(g => {
     nav.append(el('h4', { textContent: g }));
     list.filter(t => t.group === g).forEach(t => nav.append(el('button', { className: 'nav-btn' + (S.tool === t ? ' on' : ''), id: 'nav-' + t.id, textContent: t.name, onclick: () => selectTool(t.id) })));
   });
@@ -392,7 +392,7 @@ function selectTool(id) {
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('on', b.id === 'nav-' + id));
   $('#tool-title').textContent = S.tool.title || S.tool.name;
   $('#tool-desc').textContent = S.tool.desc; $('#tool-desc').hidden = !!S.tool.inline; $('#toolview').classList.toggle('inl', !!S.tool.inline);
-  $('#catalog').hidden = true; $('#toolview').hidden = false; $('#back').hidden = false; $('#back').textContent = '← All ' + ({ img: 'image', pdf: 'PDF', more: 'quick', suite: 'PDF suite', studio: 'Studio' }[S.section]) + ' tools';
+  $('#catalog').hidden = true; $('#toolview').hidden = false; $('#back').hidden = false; $('#back').textContent = '← All ' + ({ img: 'image', pdf: 'PDF', more: 'quick', suite: 'PDF suite', studio: 'Studio', bgs: 'background' }[S.section]) + ' tools';
   $('#drop').hidden = !!S.tool.noFiles; $('#picker').accept = S.tool.pdfIn ? 'application/pdf,.pdf' : (isDocSec(S.section) ? 'application/pdf,.pdf,image/*,.docx,.xlsx,.xlsm,.xls,.csv,.pptx,.epub,.doc,.odt,.rtf' : 'image/*,.heic,.heif,.avif,.jfif');
   $('#run').textContent = ctaFor(S.tool); $('#note-text').textContent = noteFor(S.tool);
   $('#sidebar').classList.remove('open');

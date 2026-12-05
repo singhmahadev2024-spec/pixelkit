@@ -5,7 +5,7 @@
 
 const STUDIO = [];
 const SG = { RS: '1. Resize', CR: '2. Crop', CM: '3. Compress', CV: '4. Convert format', FX: '5. Filters & effects', TR: '6. Rotate & transform', DR: '7. Draw & annotate', CO: '8. Collage & layout', ME: '9. Info & metadata', UT: '10. Utilities', SM: '11. Social media & icons', DE: '12. Design helpers', CT: '13. Colour & tone', BG: '0. Background' };
-const STUDIO_ORDER = window.STUDIO_ORDER = [SG.BG, SG.RS, SG.CR, SG.CM, SG.CV, SG.FX, SG.TR, SG.DR, SG.CO, SG.ME, SG.UT, SG.SM, SG.DE, SG.CT];
+const STUDIO_ORDER = window.STUDIO_ORDER = [SG.RS, SG.CR, SG.CM, SG.CV, SG.FX, SG.TR, SG.DR, SG.CO, SG.ME, SG.UT, SG.SM, SG.DE, SG.CT];
 function ST(t) { STUDIO.push({ section: 'studio', cta: 'Apply', ...t, fields: [...(t.fields || []), ...(t.noOut ? [] : outFields(t.fmt || 'auto'))] }); return t; }
 
 /* ---------- engines ---------- */
@@ -398,7 +398,6 @@ ST({ id: 'st-bw-mixer', group: SG.CT, name: 'Black & White Converter', desc: 'Ch
   one: pxOp((d, w, h, o) => { const t = (+o.r + +o.g + +o.b) || 1; for (let i = 0; i < d.length; i += 4) { const v = clamp8((d[i] * o.r + d[i + 1] * o.g + d[i + 2] * o.b) / t * (100 / t * 1) ); d[i] = d[i + 1] = d[i + 2] = clamp8((d[i] * o.r + d[i + 1] * o.g + d[i + 2] * o.b) / t); } }) });
 
 /* ---------- 0. Background (reuse the background engine) ---------- */
-BG_TOOLS.forEach(t => STUDIO.push({ ...t, id: 'st-' + t.id, section: 'studio', group: SG.BG }));
 
 /* ---------- shared: palette, ICO, ZIP packing ---------- */
 function medianCut(px, k) {   // px: flat [r,g,b,...] sample; returns k palette colours [[r,g,b],...]

@@ -433,6 +433,7 @@ const CAT_INFO = {
   img: ['Image tools', 'Compress to an exact size, resize, crop, convert and make passport photos. Pick a tool, add your pictures and download the result.'],
   pdf: ['PDF tools', 'Merge, split, edit, sign, convert, protect and compress PDFs, including Word, Excel, PowerPoint, EPUB and OCR.'],
   studio: ['Image Studio', '150 small, separate image tools: resize, crop, compress, convert, filters, transforms, drawing, collage, info, social sizes, colour fixes and background tools. Each one does one job. Nothing is uploaded.'],
+  bgs: ['Background Studio', 'Professional background removal and replacement: people, products, logos and green screens, then colour, gradient, blur, picture or studio backdrops, passport and shop photos, and hand touch-up. All on your device, no uploads.'],
   more: ['Quick tools', 'Ready-made presets for job forms, exams, ID photos and everyday editing. Everything runs on your device, even without internet.']
 };
 function renderCatalog() {
@@ -443,7 +444,7 @@ function renderCatalog() {
   if (S.section === 'more') {
     entries = QUICK.map(t => ({ title: t.name, desc: t.desc, group: t.group, go: () => selectTool(t.id) }))
       .concat(QUICK_LINKS.map(l => ({ title: l.title, desc: l.desc, group: 'Resize to a size', go: () => { setSection(l.target.section); selectTool(l.target.id); } })));
-  } else entries = TOOLS.filter(t => t.section === S.section || (t.section === 'both' && S.section !== 'studio')).map(t => ({ title: t.name, desc: t.desc, group: t.group, go: () => selectTool(t.id) }));
-  renderGrouped(box, q, t, i, entries, S.section === 'studio' ? STUDIO_ORDER : CAT_ORDER);
+  } else entries = TOOLS.filter(t => t.section === S.section || (t.section === 'both' && S.section !== 'studio' && S.section !== 'bgs')).map(t => ({ title: t.name, desc: t.desc, group: t.group, go: () => selectTool(t.id) }));
+  renderGrouped(box, q, t, i, entries, S.section === 'studio' ? STUDIO_ORDER : S.section === 'bgs' ? BGS_ORDER : CAT_ORDER);
 }
 const CAT_ORDER = ['Resize to a size', 'Compress to a file size', 'Passport & ID photos', 'Exam photos & signatures', 'Signature makers', 'Effects', 'Retouch & blur', 'DPI & quality', 'Combine & layout', 'Size', 'Photo', 'Edit', 'Convert', 'Compress & Resize', 'Merge & Split', 'Organize', 'Edit, Sign & Fill', 'Stamp & Number', 'Convert from PDF', 'Convert to PDF', 'Shipping labels'];

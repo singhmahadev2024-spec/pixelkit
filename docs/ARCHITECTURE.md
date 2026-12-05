@@ -69,3 +69,6 @@ To ship an update: bump `version` in `package.json`, push, then run the "Build S
 
 ## Image Studio
 `www/studio.js` registers 160+ single-purpose image tools under `section: "studio"` (own tab). It reuses the shared pipeline in `app.js`; each tool is a small canvas function. Background tools come from `bgtools.js`.
+
+## Background Studio
+`www/bgstudio.js` adds a separate tab with 20 background tools (removal for people, plain, uneven, colour and logo backgrounds; colour, gradient, blur, picture, pattern and studio backdrops; passport and shop photos; edge refiner, shadow, sticker and a hand touch-up brush). It reuses the cut-out engine in `bgtools.js`.
