@@ -38,6 +38,20 @@
     const tick = () => webCheck(false); setInterval(tick, 3600e3); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tick(); });
   }
 
+  /* the new APK is downloaded and installed from inside the app (native ApkUpdater plugin); a browser is only the fallback */
+  async function androidInstall(url) {
+    const AU = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.ApkUpdater;
+    if (!AU) { window.open(url, '_system'); return; }
+    if (offline(true)) return;
+    try {
+      if (!(await AU.canInstall()).allowed) { say('Allow Sutrapix to install updates in the next screen, come back and tap Update now again.'); await AU.openSettings(); return; }
+      say('Downloading the update…');
+      const h = await AU.addListener('progress', e => { if (e.total > 0) say('Downloading the update… ' + Math.round(100 * e.done / e.total) + '%'); });
+      try { await AU.download({ url }); } finally { try { h.remove(); } catch { } }
+      say('Installing…'); await AU.install();
+    } catch (e) { say('Could not update inside the app: ' + String((e && e.message) || e).slice(0, 80)); }
+  }
+
   /* ---------- Android: newest release on GitHub ---------- */
   async function androidCheck(manual) {
     if (offline(manual)) return 'offline';
@@ -51,7 +65,7 @@
       if (!newer(ver, cur)) { if (manual) say('You are using the latest version (' + cur + ').'); return 'latest'; }
       if (!manual && LS('pk-skip-ver') === ver) return 'skipped';
       const apk = (j.assets || []).find(a => /\.apk$/i.test(a.name)), url = apk ? apk.browser_download_url : j.html_url;
-      banner('Sutrapix ' + ver + ' is available (you have ' + cur + ').', [{ label: apk ? 'Download update' : 'Open release', primary: true, run: () => window.open(url, '_system') }, { label: 'Skip', run: () => LS('pk-skip-ver', ver) }, { label: 'Later' }]);
+      banner('Sutrapix ' + ver + ' is available (you have ' + cur + ').', [{ label: apk ? 'Update now' : 'Open release', primary: true, run: () => apk ? androidInstall(url) : window.open(url, '_system') }, { label: 'Skip', run: () => LS('pk-skip-ver', ver) }, { label: 'Later' }]);
       return 'available';
     } catch { if (manual) say('Could not check for updates. Check your internet connection.'); return 'error'; }
   }
