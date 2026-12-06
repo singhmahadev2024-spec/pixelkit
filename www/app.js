@@ -366,6 +366,7 @@ function buildSidebar() {
   const nav = $('#nav'); nav.textContent = '';
   const q = ($('#search').value || '').trim().toLowerCase();
   nav.append(el('button', { className: 'nav-btn' + (!S.tool ? ' on' : ''), id: 'nav-all', textContent: 'All ' + ({ img: 'image', pdf: 'PDF', more: 'quick', suite: 'PDF suite', studio: 'Studio', bgs: 'background', bio: 'biodata' }[S.section]) + ' tools', onclick: showCatalog }));
+  { const sq = $('#search'); if (sq) sq.style.display = S.section === 'bio' ? 'none' : ''; }
   if (S.section === 'bio' && window.bioSidebar && window.GANESHA) { nav.textContent = ''; window.bioSidebar(nav, () => { buildSidebar(); $('#sidebar').classList.remove('open'); }); return; }
   const list = TOOLS.filter(t => (t.section === S.section || (t.section === 'both' && (S.section === 'img' || S.section === 'pdf'))) && (!q || (t.name + ' ' + t.desc).toLowerCase().includes(q)));
   const ORDER = ['Resize to a size', 'Compress to a file size', 'Passport & ID photos', 'Exam photos & signatures', 'Signature makers', 'Effects', 'Retouch & blur', 'DPI & quality', 'Combine & layout', 'Compress & Resize', 'Size', 'Merge & Split', 'Organize', 'Photo', 'Edit', 'Edit, Sign & Fill', 'Stamp & Number', 'Convert from PDF', 'Convert to PDF', 'Convert', 'Shipping labels', ...(typeof SUITE_ORDER !== 'undefined' ? SUITE_ORDER : [])];
@@ -627,6 +628,12 @@ addEventListener('DOMContentLoaded', () => {
   $('#search').oninput = () => { buildSidebar(); if (!$('#catalog').hidden) renderCatalog(); };
   $('#back').onclick = showCatalog;
   window.pkGo = sec => { const ok = ['img', 'pdf', 'more', 'suite', 'studio', 'bgs', 'bio'].includes(sec); if (ok) setSection(sec); return ok; };
+  /* settings mirror for the native Android shell: it reads and writes the same switches as the web Settings dialog */
+  window.pkGetSettings = () => { const g = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }; let save = 'folder'; try { save = JSON.parse(g('pk-settings') || '{}').saveMode || 'folder'; } catch (e) { }
+    return JSON.stringify({ mode: window.PKMode ? PKMode.get() : 'auto', theme: g('pk-theme') || 'auto', save, stats: window.PK && PK.statsOn ? PK.statsOn() : true, user: (window.PKAccount && PKAccount.user() && (PKAccount.user().name || PKAccount.user().email)) || '', online: navigator.onLine !== false }); };
+  window.pkApplySettings = s => { try { if (s.mode && window.PKMode) PKMode.set(s.mode);
+    if (s.theme) { if (s.theme === 'auto') { try { localStorage.removeItem('pk-theme'); } catch (e) { } delete document.documentElement.dataset.theme; } else { document.documentElement.dataset.theme = s.theme; try { localStorage.setItem('pk-theme', s.theme); } catch (e) { } } }
+    if (s.save && window.Platform) Platform.settings.set({ saveMode: s.save }); if (typeof s.stats === 'boolean' && window.PK && PK.setConsent) PK.setConsent(s.stats); } catch (e) { } return window.pkGetSettings(); };
   window.pkSide = () => $('#sidebar').classList.toggle('open');
   idle(() => loadLibs('pdflib', 'pdfjs', 'jszip').then(() => idle(() => loadLibs('xlsx', 'mammoth', 'tesseract'))).catch(() => { }));
   buildSidebar(); showCatalog();

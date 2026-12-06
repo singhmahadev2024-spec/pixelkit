@@ -26,7 +26,10 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -45,6 +48,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -57,6 +63,8 @@ import androidx.compose.runtime.collectAsState
 import android.view.ViewGroup
 import com.i3mitrakosh.sutrapix.BuildConfig
 import com.i3mitrakosh.sutrapix.core.AppModule
+import com.i3mitrakosh.sutrapix.core.AppSettings
+import com.i3mitrakosh.sutrapix.core.NetMode
 import com.i3mitrakosh.sutrapix.core.Modules
 import com.i3mitrakosh.sutrapix.web.Engine
 import kotlinx.coroutines.launch
@@ -72,8 +80,11 @@ fun AppScreen(vm: MainViewModel, engine: Engine, onRetry: () -> Unit) {
     LaunchedEffect(state.module.id, state.ready) { if (state.ready) engine.go(state.module.id) }
 
     BackHandler {
-        if (drawer.isOpen) scope.launch { drawer.close() } else engine.back()
+        if (state.showSettings) vm.showSettings(false)
+        else if (drawer.isOpen) scope.launch { drawer.close() } else engine.back()
     }
+    val openSettings = { engine.readSettings { vm.setSettings(it) }; vm.showSettings(true) }
+    val change = { s: AppSettings -> vm.setSettings(s); engine.applySettings(s) }
 
     ModalNavigationDrawer(
         drawerState = drawer,
@@ -98,7 +109,7 @@ fun AppScreen(vm: MainViewModel, engine: Engine, onRetry: () -> Unit) {
                     }
                     HorizontalDivider(Modifier.padding(vertical = 8.dp, horizontal = 16.dp))
                     DrawerAction("Sign in / account", Icons.Default.Person) { scope.launch { drawer.close() }; engine.openAccount() }
-                    DrawerAction("Settings", Icons.Default.Settings) { scope.launch { drawer.close() }; engine.openSettings() }
+                    DrawerAction("Settings", Icons.Default.Settings) { scope.launch { drawer.close() }; openSettings() }
                     DrawerAction("Check for updates", Icons.Default.Refresh) { scope.launch { drawer.close() }; engine.checkUpdates() }
                     DrawerAction("About Sutrapix", Icons.Default.Info) { scope.launch { drawer.close() }; vm.showAbout(true) }
                 }
@@ -111,7 +122,7 @@ fun AppScreen(vm: MainViewModel, engine: Engine, onRetry: () -> Unit) {
                 TopAppBar(
                     title = {
                         Column {
-                            Text(state.module.title, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            Text(state.module.title, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             Text(state.module.blurb, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
                     },
@@ -119,8 +130,9 @@ fun AppScreen(vm: MainViewModel, engine: Engine, onRetry: () -> Unit) {
                         IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Default.Menu, contentDescription = "Open menu") }
                     },
                     actions = {
+                        ConnectionChip(NetMode.of(state.settings.mode)) { change(state.settings.copy(mode = it.key)) }
                         IconButton(onClick = { engine.toggleTools() }) { Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Tools and categories") }
-                        IconButton(onClick = { engine.openSettings() }) { Icon(Icons.Default.Settings, contentDescription = "Settings") }
+                        IconButton(onClick = openSettings) { Icon(Icons.Default.Settings, contentDescription = "Settings") }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 )
@@ -139,7 +151,31 @@ fun AppScreen(vm: MainViewModel, engine: Engine, onRetry: () -> Unit) {
         }
     }
 
+    if (state.showSettings) SettingsScreen(settings = state.settings, engine = engine, onChange = change, onBack = { vm.showSettings(false) })
     if (state.showAbout) AboutDialog(onDismiss = { vm.showAbout(false) })
+}
+
+/** The Online / Automatic / Offline switch, always one tap away in the top bar. */
+@Composable
+private fun ConnectionChip(mode: NetMode, onPick: (NetMode) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val dot = when (mode) { NetMode.ONLINE -> Brand.Green; NetMode.AUTO -> Brand.Saffron; NetMode.OFFLINE -> MaterialTheme.colorScheme.outline }
+    Box {
+        AssistChip(
+            onClick = { open = true },
+            label = { Text(mode.title, fontWeight = FontWeight.SemiBold) },
+            leadingIcon = { Box(Modifier.size(10.dp).background(dot, CircleShape)) },
+            modifier = Modifier.padding(end = 4.dp),
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            NetMode.entries.forEach { m ->
+                DropdownMenuItem(
+                    text = { Column { Text(m.title, fontWeight = if (m == mode) FontWeight.Bold else FontWeight.Normal); Text(if (m == NetMode.AUTO) "Works offline, updates when online" else if (m == NetMode.ONLINE) "Can download extra models" else "No internet use at all", style = MaterialTheme.typography.bodySmall) } },
+                    onClick = { open = false; onPick(m) },
+                )
+            }
+        }
+    }
 }
 
 @Composable

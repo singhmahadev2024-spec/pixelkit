@@ -95,3 +95,7 @@ html[data-form=tablet] main{max-width:1000px;margin:0 auto}
 html[data-native] header{display:none}
 @media (max-width:760px){html[data-native] aside{top:0}}
 html[data-native] .toast{bottom:calc(24px + env(safe-area-inset-bottom))}
+html[data-native] #bottomnav{display:none!important}
+html[data-native][data-form=phone] body{padding-bottom:env(safe-area-inset-bottom)}
+html[data-native] body{overflow-x:hidden}
+html[data-native] #statusbar{display:none}

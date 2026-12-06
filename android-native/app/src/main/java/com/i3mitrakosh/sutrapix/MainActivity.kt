@@ -6,6 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import com.i3mitrakosh.sutrapix.ui.AppScreen
 import com.i3mitrakosh.sutrapix.ui.MainViewModel
 import com.i3mitrakosh.sutrapix.ui.SutrapixTheme
@@ -24,7 +27,8 @@ class MainActivity : ComponentActivity(), EngineHost {
         engine.load()
         handleLink(intent)
         setContent {
-            SutrapixTheme {
+            val st by vm.state.collectAsState()
+            SutrapixTheme(dark = when (st.settings.theme) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }) {
                 AppScreen(vm = vm, engine = engine, onRetry = { engine.load() })
             }
         }
@@ -40,7 +44,7 @@ class MainActivity : ComponentActivity(), EngineHost {
         if (u.scheme == "sutrapix" && u.host == "auth") u.getQueryParameter("code")?.let { engine.authCode(it) }
     }
 
-    override fun onEngineReady() = vm.onReady()
+    override fun onEngineReady() { vm.onReady(); engine.readSettings { vm.setSettings(it) } }
     override fun onEngineError(message: String) = vm.onError(message)
     override fun onBackNotConsumed() { finish() }
 

@@ -65,6 +65,7 @@
   addEventListener('change', e => { try { const t = e.target; if (!t || !t.matches) return; const nm = scrub(t.getAttribute('aria-label') || t.id || t.name || t.tagName.toLowerCase()).slice(0, 30); if (t.matches('select')) event('change', { detail: nm + '=' + scrub(t.options[t.selectedIndex] ? t.options[t.selectedIndex].text : '').slice(0, 30) }); else if (t.matches('input[type=checkbox],input[type=radio]')) event('change', { detail: nm + '=' + (t.checked ? 'on' : 'off') }); else if (t.matches('input[type=file]')) event('change', { detail: nm + '=' + (t.files ? t.files.length : 0) + ' file(s)' }); } catch { } }, { capture: true, passive: true });
 
   window.PK = {
+    setConsent: ok => { consent = { ok: !!ok, v: notice, t: Date.now() }; LS('pk-consent', JSON.stringify(consent)); if (!ok) { queue.length = 0; } }, statsOn: () => !(consent && consent.ok === false),
     ui: async () => { const S = await swal(); return { S, base, esc }; }, consent: () => allowed(),
     event: (type, data) => event(type, data), view: name => event('view', { detail: String(name).slice(0, 40) }), vid: () => vid, send: event,
     platform, api: API, privacy,

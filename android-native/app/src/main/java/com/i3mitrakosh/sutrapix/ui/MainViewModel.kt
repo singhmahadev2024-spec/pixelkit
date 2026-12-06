@@ -3,6 +3,7 @@ package com.i3mitrakosh.sutrapix.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.i3mitrakosh.sutrapix.core.AppModule
+import com.i3mitrakosh.sutrapix.core.AppSettings
 import com.i3mitrakosh.sutrapix.core.Modules
 import com.i3mitrakosh.sutrapix.core.Prefs
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +17,8 @@ data class UiState(
     val ready: Boolean = false,
     val error: String? = null,
     val showAbout: Boolean = false,
+    val showSettings: Boolean = false,
+    val settings: AppSettings = AppSettings(),
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -27,5 +30,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun onReady() = _state.update { it.copy(ready = true, error = null) }
     fun onError(msg: String) = _state.update { it.copy(ready = false, error = msg) }
     fun onRetry() = _state.update { it.copy(ready = false, error = null) }
+    fun setSettings(s: AppSettings) = _state.update { it.copy(settings = s) }
+    fun showSettings(show: Boolean) = _state.update { it.copy(showSettings = show) }
     fun showAbout(show: Boolean) = _state.update { it.copy(showAbout = show) }
 }

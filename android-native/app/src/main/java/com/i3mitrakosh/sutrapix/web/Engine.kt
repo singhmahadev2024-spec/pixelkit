@@ -20,6 +20,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.webkit.WebViewAssetLoader
+import com.i3mitrakosh.sutrapix.core.AppSettings
 import com.i3mitrakosh.sutrapix.core.FileSaver
 import com.i3mitrakosh.sutrapix.core.UpdateInstaller
 
@@ -117,6 +118,27 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
     fun openSettings() = js("window.PKUI&&PKUI.settings()")
 
     fun toggleTools() = js("window.pkSide&&pkSide()")
+
+    /** Reads the engine's current switches (connection mode, theme, save location, stats, signed-in name). */
+    fun readSettings(done: (AppSettings) -> Unit) {
+        activity.runOnUiThread {
+            webView.evaluateJavascript("window.pkGetSettings?pkGetSettings():null") { r ->
+                if (r == null || r == "null") return@evaluateJavascript
+                val inner = runCatching { org.json.JSONTokener(r).nextValue() as? String }.getOrNull() ?: return@evaluateJavascript
+                AppSettings.parse(inner)?.let(done)
+            }
+        }
+    }
+
+    fun applySettings(s: AppSettings) = js("window.pkApplySettings&&pkApplySettings(" + s.toJson() + ")")
+
+    /** Clears the engine's HTTP cache and the temporary files the shell keeps (saved copies, downloaded updates). */
+    fun clearCaches(): Int {
+        var n = 0
+        activity.runOnUiThread { webView.clearCache(true) }
+        for (d in listOf("saves", "updates")) java.io.File(activity.cacheDir, d).listFiles()?.forEach { if (it.deleteRecursively()) n++ }
+        return n
+    }
 
     fun openAccount() = js("window.PKAccount&&PKAccount.open()")
 
