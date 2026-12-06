@@ -149,3 +149,8 @@ header{position:sticky}
 .pk-link{width:100%;padding:8px;border:1px solid #ccc;border-radius:8px;font:12px 'JetBrains Mono',monospace;margin-bottom:6px}
 .pk-prog{height:8px;border-radius:4px;background:#e4dfce;overflow:hidden}.pk-prog div{height:100%;width:0;background:rgb(19,136,8);transition:width .2s}
 .pk-files{list-style:none;padding:0!important}.pk-files li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #e4dfce}.pk-del{border:1px solid #c0392b;color:#c0392b;background:none;border-radius:6px;padding:3px 8px;cursor:pointer}
+
+/* account button in the header */
+#account{background:none;border:1px solid var(--line);color:var(--ink);height:34px;min-width:34px;padding:0 12px;border-radius:17px;cursor:pointer;font:600 13px/1 inherit;font-family:inherit}
+#account:hover{background:var(--sage)}
+#account.in{width:34px;padding:0;border-radius:50%;background:var(--green,#138808);border-color:transparent;color:#fff}

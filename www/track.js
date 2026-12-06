@@ -23,7 +23,7 @@
   function event(type, data) { if (!allowed()) return; queue.push({ type, ts: Date.now(), sid, ...data }); saveQ(); clearTimeout(timer); timer = setTimeout(flush, queue.length >= 20 ? 0 : 4000); }
   async function flush(beacon) {
     if (!allowed() || flushing || !queue.length || !navigator.onLine) return;
-    const batch = queue.slice(0, 50), body = JSON.stringify({ vid, sid, platform, ver: CFG.version || '', events: batch });
+    const batch = queue.slice(0, 50), body = JSON.stringify({ vid, sid, platform: window.PKNative ? 'android' : platform, ver: CFG.version || '', auth: (window.PKAccount && PKAccount.token()) || undefined, events: batch });
     if (beacon && navigator.sendBeacon) { if (navigator.sendBeacon(API + '/api/track', new Blob([body], { type: 'text/plain' }))) { queue.splice(0, batch.length); saveQ(); } return; }
     flushing = true;
     try { const r = await fetch(API + '/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }); if (r.ok) fails = 0; else if (r.status >= 500 || r.status === 429) fails++; if (r.ok || (r.status >= 400 && r.status < 500 && r.status !== 429)) { queue.splice(0, batch.length); saveQ(); } }

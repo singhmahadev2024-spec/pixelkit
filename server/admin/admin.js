@@ -85,14 +85,22 @@ const VIEWS = {
   },
   async activity() {
     const t = VIEWS._at || '', e = await api('/events?limit=100' + (t ? '&type=' + t : ''));
-    return h('div', {}, h('div', { class: 'row' }, ['', 'session_start', 'session_end', 'view', 'click', 'change', 'save', 'biodata', 'visit', 'tool_open', 'tool_run', 'error', 'download', 'install'].map(s => h('button', { class: 'btn sm' + (s === t ? ' primary' : ''), onclick: () => { VIEWS._at = s; load(); } }, s || 'all')), h('a', { class: 'btn sm', href: '/admin/api/export/events.csv' }, 'Export CSV')),
+    return h('div', {}, h('div', { class: 'row' }, ['', 'auth', 'session_start', 'session_end', 'view', 'click', 'change', 'save', 'biodata', 'visit', 'tool_open', 'tool_run', 'error', 'download', 'install'].map(s => h('button', { class: 'btn sm' + (s === t ? ' primary' : ''), onclick: () => { VIEWS._at = s; load(); } }, s || 'all')), h('a', { class: 'btn sm', href: '/admin/api/export/events.csv' }, 'Export CSV')),
       h('div', { class: 'card' }, table([{ t: 'When', f: r => ago(r.ts) }, { t: 'Event', f: r => h('span', { class: 'tag' + (r.type === 'error' ? ' bad' : '') }, r.type) }, { t: 'Tool', f: r => r.tool || '' }, { t: 'Platform', f: r => r.platform || '' }, { t: 'Result', f: r => r.ok == null ? '' : r.ok ? 'ok' : 'failed' }, { t: 'Time', n: 1, f: r => r.ms != null ? r.ms + ' ms' : '' }, { t: 'Detail', c: 'msg', f: r => r.msg || '' }, { t: 'Device', f: r => [r.browser, r.os].filter(Boolean).join(' / ') }], e.rows, 'No events yet.')));
+  },
+  async accounts() {
+    if (VIEWS._av) { const id = VIEWS._av; VIEWS._av = null; return accountDetail(id); }
+    const d = await api('/accounts'), t = d.totals, max = Math.max(1, ...d.by.map(x => x.n));
+    return h('div', {}, h('div', { class: 'grid' }, stat('Accounts', num(t.n), num(t.today) + ' new today', 'g'), stat('Signed in (7 days)', num(t.active7), '', 'g'), stat('Disabled', num(t.disabled), '', t.disabled ? 'r' : '')),
+      breakdown('How people signed up', d.by.map(x => ({ name: x.name || 'unknown', visitors: x.n }))),
+      h('div', { class: 'card' }, h('div', { class: 'row' }, h('h3', {}, 'All accounts'), h('a', { class: 'btn sm', href: '/admin/api/export/accounts.csv' }, 'Export CSV')), table([{ t: 'Account', f: r => h('a', { href: '#accounts', onclick: e => { e.preventDefault(); VIEWS._av = r.id; load(); } }, r.email || r.name || r.id) }, { t: 'Name', f: r => r.name || '' }, { t: 'Sign-in options', f: r => [r.has_pw ? 'email' : '', r.providers || ''].filter(Boolean).join(', ') },
+        { t: 'Joined', f: r => when(r.created) }, { t: 'Last sign-in', f: r => ago(r.last_login) }, { t: 'Sign-ins', n: 1, f: r => num(r.logins) }, { t: 'Sessions', n: 1, f: r => num(r.sessions) }, { t: 'Actions', n: 1, f: r => num(r.events) }, { t: 'Biodata', f: r => r.has_bio ? 'saved' : '' }, { t: 'Status', f: r => r.disabled ? h('span', { class: 'tag bad' }, 'disabled') : h('span', { class: 'tag' }, 'active') }], d.rows, 'No accounts yet.')));
   },
   async sessions() {
     const d = await api('/sessions?days=' + days()), t = d.totals, dur = ms => !ms ? '-' : ms < 60e3 ? Math.round(ms / 1000) + ' s' : Math.floor(ms / 60e3) + ' min ' + Math.round(ms % 60e3 / 1000) + ' s';
     const state = r => r.ended ? h('span', { class: 'tag' }, 'left') : (d.now - r.last < 5 * 60e3 ? h('span', { class: 'tag ok' }, 'live') : h('span', { class: 'tag' }, 'dropped'));
     return h('div', {}, h('div', { class: 'grid' }, stat('Sessions', num(t.n), 'a session ends when the person leaves', 'g'), stat('Different users', num(t.users), '', 'g'), stat('Average time active', dur(t.avg_active), 'average stay ' + dur(t.avg_total), 'o'), stat('Actions per session', (t.avg_events || 0).toFixed(1), num(t.abandoned) + ' closed without a goodbye', 'o')),
-      h('div', { class: 'card' }, h('div', { class: 'row' }, h('h3', {}, 'Every visit'), h('a', { class: 'btn sm', href: '/admin/api/export/sessions.csv' }, 'Export CSV')), table([{ t: 'Started', f: r => when(r.started) }, { t: 'User', f: r => h('a', { href: '#users', onclick: () => { VIEWS._uv = r.vid; page = 'users'; location.hash = 'users'; load(); } }, (r.vid || '').slice(0, 8)) }, { t: 'Status', f: state },
+      h('div', { class: 'card' }, h('div', { class: 'row' }, h('h3', {}, 'Every visit'), h('a', { class: 'btn sm', href: '/admin/api/export/sessions.csv' }, 'Export CSV')), table([{ t: 'Started', f: r => when(r.started) }, { t: 'User', f: r => r.email ? r.email : h('a', { href: '#users', onclick: () => { VIEWS._uv = r.vid; page = 'users'; location.hash = 'users'; load(); } }, (r.vid || '').slice(0, 8) + ' (guest)') }, { t: 'Status', f: state },
         { t: 'Active', n: 1, f: r => dur(r.active_ms) }, { t: 'Stay', n: 1, f: r => dur(r.total_ms || (r.last - r.started)) }, { t: 'Actions', n: 1, f: r => num(r.events) }, { t: 'Runs', n: 1, f: r => num(r.runs) }, { t: 'Errors', n: 1, f: r => num(r.errors) },
         { t: 'Where', f: r => [r.platform, r.os, r.browser, r.country].filter(Boolean).join(' · ') }, { t: 'Came from', f: r => r.referrer || 'direct' },
         { t: '', f: r => h('button', { class: 'btn sm', onclick: () => timeline(r.sid) }, 'Timeline') }], d.rows, 'No sessions yet.')));
@@ -138,6 +146,16 @@ async function timeline(sid) {
   const d = await api('/sessions/' + sid), s = d.session, t0 = s.started;
   modal('Session ' + sid.slice(0, 8) + ' · ' + when(s.started), table([{ t: 'After', f: r => '+' + Math.round((r.ts - t0) / 1000) + ' s' }, { t: 'Event', f: r => h('span', { class: 'tag' + (r.type === 'error' ? ' bad' : '') }, r.type) }, { t: 'What', f: r => [r.tool, r.section, r.detail, r.path, r.msg].filter(Boolean).join(' · ') }, { t: 'Result', f: r => r.ok == null ? '' : r.ok ? 'ok' : 'failed' }, { t: 'Took', n: 1, f: r => r.ms != null ? (r.ms / 1000).toFixed(1) + ' s' : '' }], d.events, 'No events.'));
 }
+async function accountDetail(id) {
+  const d = await api('/accounts/' + id), u = d.user;
+  return h('div', {}, h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => load() }, '← All accounts'), h('b', {}, u.name || u.email), h('span', { class: 'muted' }, u.email || ''),
+      h('button', { class: 'btn sm', onclick: async () => { await api('/accounts/' + id + '/disable', { method: 'POST', body: { disabled: !u.disabled } }); VIEWS._av = id; load(); } }, u.disabled ? 'Enable account' : 'Disable account'),
+      h('button', { class: 'btn sm danger', onclick: async () => { if (confirm('Delete this account and its saved biodata? Their past activity stays, without the link to them.')) { await api('/accounts/' + id, { method: 'DELETE' }); load(); } } }, 'Delete account')),
+    h('div', { class: 'grid' }, stat('Joined', when(u.created), 'via ' + (u.signup_via || '?'), 'g'), stat('Last sign-in', ago(u.last_login), num(u.logins) + ' sign-ins', 'o'), stat('Linked logins', d.identities.map(i => i.provider).join(', ') || 'email only', '', '')),
+    h('div', { class: 'two' }, h('div', { class: 'card' }, h('h3', {}, 'Tools used'), table([{ t: 'Tool', f: r => r.tool }, { t: 'Runs', n: 1, f: r => num(r.runs) }, { t: 'Failed', n: 1, f: r => num(r.fails) }], d.tools, 'No tool runs.')),
+      h('div', { class: 'card' }, h('h3', {}, 'Sessions'), table([{ t: 'Started', f: r => when(r.started) }, { t: 'Actions', n: 1, f: r => num(r.events) }, { t: '', f: r => h('button', { class: 'btn sm', onclick: () => timeline(r.sid) }, 'Timeline') }], d.sessions, 'None.'))),
+    h('div', { class: 'card' }, h('h3', {}, 'Everything this person did (all devices)'), table([{ t: 'When', f: r => when(r.ts) }, { t: 'Event', f: r => h('span', { class: 'tag' + (r.type === 'error' ? ' bad' : '') }, r.type) }, { t: 'What', f: r => [r.tool, r.section, r.detail, r.msg].filter(Boolean).join(' · ') }], d.events, 'None.')));
+}
 async function userDetail(vid) {
   const d = await api('/users/' + vid);
   return h('div', {}, h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => load() }, '← All users'), h('b', {}, 'User ' + vid.slice(0, 8))),
@@ -150,7 +168,7 @@ async function bioDetail(vid) {
   const walk = (o, p) => { for (const k in o) { const v = o[k]; if (v && typeof v === 'object') walk(v, p ? p + ' › ' + k : k); else if (v !== '' && v != null && v !== false) flat.push([p ? p + ' › ' + k : k, String(v)]); } };
   walk(d, ''); modal((r.name || 'Biodata') + ' · template #' + ((r.tpl || 0) + 1), table([{ t: 'Field', f: x => x[0] }, { t: 'Value', f: x => x[1].slice(0, 300) }], flat, 'Empty.'));
 }
-const TITLES = { overview: 'Overview', tools: 'Tools used', errors: 'Error tracking', uploads: 'Server uploads', visitors: 'Visitors', sessions: 'Sessions', users: 'Users', biodata: 'Saved biodata', activity: 'Live activity', revenue: 'Revenue', settings: 'Settings', audit: 'Audit log' };
+const TITLES = { overview: 'Overview', tools: 'Tools used', errors: 'Error tracking', uploads: 'Server uploads', visitors: 'Visitors', accounts: 'Accounts', sessions: 'Sessions', users: 'Users', biodata: 'Saved biodata', activity: 'Live activity', revenue: 'Revenue', settings: 'Settings', audit: 'Audit log' };
 let page = location.hash.slice(1); if (!VIEWS[page]) page = 'overview';
 async function load() {
   $('#title').textContent = TITLES[page]; $('#nav').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.p === page));

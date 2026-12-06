@@ -34,6 +34,14 @@ CREATE TABLE IF NOT EXISTS biodata(
   vid TEXT PRIMARY KEY, name TEXT, tpl INTEGER, data TEXT NOT NULL, bytes INTEGER, created INTEGER, updated INTEGER, saves INTEGER DEFAULT 1, platform TEXT, ver TEXT, consent_ts INTEGER);
 CREATE INDEX IF NOT EXISTS bio_upd ON biodata(updated);
 `);
+for (const [t, c] of [['events', 'uid'], ['sessions', 'uid'], ['biodata', 'uid']]) if (!hasCol(t, c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} TEXT`);
+db.exec(`
+CREATE TABLE IF NOT EXISTS users(
+  id TEXT PRIMARY KEY, email TEXT UNIQUE, name TEXT, pw_salt TEXT, pw_hash TEXT, avatar TEXT, created INTEGER, last_login INTEGER, logins INTEGER DEFAULT 0, disabled INTEGER DEFAULT 0, signup_via TEXT, platform TEXT, country TEXT);
+CREATE TABLE IF NOT EXISTS identities(
+  provider TEXT NOT NULL, puid TEXT NOT NULL, uid TEXT NOT NULL, email TEXT, created INTEGER, PRIMARY KEY(provider, puid));
+CREATE INDEX IF NOT EXISTS id_uid ON identities(uid); CREATE INDEX IF NOT EXISTS ev_uid ON events(uid, ts); CREATE INDEX IF NOT EXISTS se_uid ON sessions(uid);
+`);
 const q = {};
 const stmt = sql => q[sql] || (q[sql] = db.prepare(sql));
 const all = (sql, ...a) => stmt(sql).all(...a), get = (sql, ...a) => stmt(sql).get(...a), run = (sql, ...a) => stmt(sql).run(...a);

@@ -113,3 +113,8 @@ The Lord Ganesha pictures in `www/img/ganesha` were supplied by the app owner. C
 
 ## Tracking and admin data
 Every visit is a session (start, end, active time) with its actions: views, taps on controls, setting changes, tool runs, errors. Admin > Sessions, Users and Live activity show them with a per-session timeline. Typed text and file contents are never recorded. Biodata is saved to the database only after the person agrees in the app (Cloud backup), then automatically; Admin > Saved biodata lists, views, downloads and deletes it (every view is audit-logged). The person can restore it with their backup code or delete their copy.
+
+## Accounts and sign-in
+People can create an account with email + password, or sign in with Google, GitHub or Microsoft. A provider's button appears only when its keys are set on the server:
+`GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID/GITHUB_CLIENT_SECRET`, `MICROSOFT_CLIENT_ID/MICROSOFT_CLIENT_SECRET`, plus `PUBLIC_URL` (https URL of the server). Register the redirect URL `PUBLIC_URL/api/auth/callback/<google|github|microsoft>` with each provider.
+Once signed in, all events, sessions and the biodata backup belong to the account and follow it across devices; activity from before sign-in on that device is attached too. Admin > Accounts lists every account with its full history and can disable or delete it. Passwords are stored as salted scrypt hashes. The Android app returns from the browser through `sutrapix://auth`.

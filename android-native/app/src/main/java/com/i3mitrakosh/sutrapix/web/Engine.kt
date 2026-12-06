@@ -118,6 +118,14 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
 
     fun toggleTools() = js("window.pkSide&&pkSide()")
 
+    fun openAccount() = js("window.PKAccount&&PKAccount.open()")
+
+    /** Finishes a browser sign-in (Google, GitHub, Microsoft) that returned through sutrapix://auth?code=... */
+    fun authCode(code: String) {
+        if (!Regex("[A-Za-z0-9_-]{10,100}").matches(code)) return
+        js("(function t(n){if(window.PKAuthCode){PKAuthCode('$code')}else if(n<50){setTimeout(function(){t(n+1)},200)}})(0)")
+    }
+
     fun checkUpdates() = js("window.PKUpdate&&PKUpdate.check(true)")
 
     /** Asks the engine to close a dialog or step back first; it answers through [WebBridge.backResult]. */

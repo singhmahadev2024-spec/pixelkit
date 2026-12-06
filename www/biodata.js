@@ -208,7 +208,7 @@
   /* ---------- optional cloud backup: asked once, then saved automatically; the admin sees it in the panel ---------- */
   const CK = 'pk-cloud', cloudOn = () => localStorage.getItem(CK) === 'yes' && !!(window.PK && PK.api) && (!window.PKMode || PKMode.net());
   let cloudT = 0;
-  const cloudSend = () => { if (!cloudOn() || !state.touched) return; fetch(PK.api + '/api/biodata', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ vid: PK.vid(), consent: true, platform: PK.platform, ver: (window.PK_CONFIG || {}).version, tpl: +(localStorage.getItem(KEY + '.tpl') || 0), name: state.name, data: { ...state, photoShown: '' } }) }).then(r => { if (r.ok) PK.event('biodata', { detail: 'cloud saved' }); }).catch(() => { }); };
+  const cloudSend = () => { if (!cloudOn() || !state.touched) return; fetch(PK.api + '/api/biodata', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ vid: PK.vid(), auth: (window.PKAccount && PKAccount.token()) || undefined, consent: true, platform: PK.platform, ver: (window.PK_CONFIG || {}).version, tpl: +(localStorage.getItem(KEY + '.tpl') || 0), name: state.name, data: { ...state, photoShown: '' } }) }).then(r => { if (r.ok) PK.event('biodata', { detail: 'cloud saved' }); }).catch(() => { }); };
   const cloudPush = () => { if (!cloudOn()) return; clearTimeout(cloudT); cloudT = setTimeout(cloudSend, 4000); };
   addEventListener('online', () => cloudPush()); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && cloudOn()) { clearTimeout(cloudT); cloudSend(); } });
   async function cloudMenu(rebuild) {
@@ -225,6 +225,12 @@
       }
     }
   }
+  /* signed in with an empty local copy: bring their saved biodata back automatically */
+  async function restoreForAccount() {
+    if (!window.PKAccount || !PKAccount.token() || state.touched || !window.PK || !PK.api) return;
+    try { const r = await fetch(PK.api + '/api/biodata/me', { headers: PKAccount.headers() }), j = await r.json(); if (j.found) { state = { ...defaults(), ...j.data, touched: true }; persist(); if (galleryEl && galleryEl.isConnected) window.renderBiodataHome(galleryEl); toast('Your saved biodata is back.'); } } catch (e) { }
+  }
+  if (window.PKAccount) { PKAccount.onChange(u => { if (u) restoreForAccount(); }); setTimeout(restoreForAccount, 1500); }
   /* first time someone starts typing: ask once; if their local copy was lost but a backup exists, offer it */
   async function cloudAsk(rebuild) {
     if (!window.PK || !PK.api || !PK.consent() || localStorage.getItem(CK)) return;

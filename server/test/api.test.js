@@ -3,6 +3,7 @@ const os = require('os'), fs = require('fs'), path = require('path'), crypto = r
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pk-'));
 process.env.ADMIN_PASSWORD = 'test-password-123';
 process.env.RAZORPAY_WEBHOOK_SECRET = 'whsec';
+Object.assign(process.env, { GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'sec', OAUTH_GOOGLE_TOKEN: 'http://127.0.0.1:39871/token', OAUTH_GOOGLE_INFO: 'http://127.0.0.1:39871/userinfo' });
 const test = require('node:test'), assert = require('node:assert/strict');
 const { app, sweepNow } = require('../index'); const D = require('../db');
 let base, srv, cookie = '';
@@ -102,4 +103,41 @@ test('sessions, per-event session ids and biodata backup flow into the admin pan
   assert.equal((await j('/admin/api/users')).b.rows.find(u => u.vid === vid).has_bio, 1);
   assert.equal((await j('/api/biodata/' + vid, { method: 'DELETE' })).b.removed, 1);
   assert.equal((await j('/api/biodata/' + vid)).b.found, false);
+});
+
+test('accounts: email sign-up/login, token on events, Google OAuth with one-time code, admin view', async () => {
+  const mock = require('http').createServer((rq, rs) => { rs.setHeader('content-type', 'application/json'); rs.end(rq.url === '/token' ? JSON.stringify({ access_token: 'at' }) : JSON.stringify({ sub: 'g-123', email: 'priya@example.com', email_verified: true, name: 'Priya', picture: 'http://x/p.png' })); });
+  await new Promise(r => mock.listen(39871, '127.0.0.1', r));
+  try {
+    const vid = 'ffeeddccbbaa009988776655', anon = cookie; cookie = '';
+    assert.deepEqual((await j('/api/auth/providers')).b.oauth, ['google']);
+    assert.equal((await j('/api/auth/signup', { method: 'POST', body: JSON.stringify({ email: 'bad', password: 'longenough' }) })).r.status, 400);
+    assert.equal((await j('/api/auth/signup', { method: 'POST', body: JSON.stringify({ email: 'a@b.in', password: 'short' }) })).r.status, 400);
+    await j('/api/track', { method: 'POST', body: JSON.stringify({ vid, sid: 'pre', events: [{ type: 'tool_run', tool: 'before-login', ok: 1, sid: 'pre' }] }) });
+    const su = (await j('/api/auth/signup', { method: 'POST', body: JSON.stringify({ email: 'Ravi@Example.com', password: 'correct horse', name: 'Ravi', vid }) })).b;
+    assert.ok(su.ok && su.token && su.user.email === 'ravi@example.com');
+    assert.equal((await j('/api/auth/signup', { method: 'POST', body: JSON.stringify({ email: 'ravi@example.com', password: 'correct horse' }) })).r.status, 409);
+    assert.equal(D.get("SELECT uid FROM events WHERE tool='before-login'").uid, su.user.id, 'earlier activity of this device joins the account');
+    assert.equal((await j('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: 'ravi@example.com', password: 'wrong password' }) })).r.status, 401);
+    const li = (await j('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: 'ravi@example.com', password: 'correct horse' }) })).b; assert.ok(li.token);
+    assert.equal((await j('/api/auth/me', { headers: { authorization: 'Bearer ' + li.token } })).b.user.name, 'Ravi');
+    assert.equal((await j('/api/auth/me', { headers: { authorization: 'Bearer nope' } })).r.status, 401);
+    await j('/api/track', { method: 'POST', headers: { authorization: 'Bearer ' + li.token }, body: JSON.stringify({ vid, sid: 'post', events: [{ type: 'click', detail: 'Biodata Maker' }] }) });
+    assert.equal(D.get("SELECT uid FROM events WHERE type='click' AND sid='post'").uid, su.user.id);
+    // Google: start -> provider -> callback -> one-time code -> token
+    const st = new URL((await fetch(base + '/api/auth/start/google?mode=app&vid=' + vid, { redirect: 'manual' })).headers.get('location')).searchParams.get('state');
+    const cb = await fetch(base + '/api/auth/callback/google?code=abc&state=' + encodeURIComponent(st), { redirect: 'manual' });
+    const loc = cb.headers.get('location'); assert.match(loc, /^sutrapix:\/\/auth\?code=/);
+    const code = new URL(loc).searchParams.get('code'), ex = (await j('/api/auth/exchange', { method: 'POST', body: JSON.stringify({ code }) })).b;
+    assert.ok(ex.ok && ex.user.email === 'priya@example.com' && ex.user.providers.includes('google'));
+    assert.equal((await j('/api/auth/exchange', { method: 'POST', body: JSON.stringify({ code }) })).r.status, 400, 'codes work once');
+    assert.equal((await fetch(base + '/api/auth/callback/google?code=abc&state=forged', { redirect: 'manual' })).status, 200, 'forged state shows an error page, signs nobody in');
+    cookie = anon;
+    const a = (await j('/admin/api/accounts')).b; assert.equal(a.totals.n, 2); assert.ok(a.rows.find(r => r.email === 'priya@example.com').providers.includes('google'));
+    const det = (await j('/admin/api/accounts/' + su.user.id)).b; assert.ok(det.events.some(e => e.type === 'auth') && det.events.some(e => e.detail === 'Biodata Maker'));
+    cookie = '';
+    assert.equal((await j('/api/auth/delete', { method: 'POST', headers: { authorization: 'Bearer ' + li.token }, body: JSON.stringify({ password: 'correct horse' }) })).b.ok, true);
+    assert.equal((await j('/api/auth/me', { headers: { authorization: 'Bearer ' + li.token } })).r.status, 401);
+    cookie = anon;
+  } finally { mock.close(); }
 });

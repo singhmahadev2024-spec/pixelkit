@@ -1,6 +1,6 @@
 'use strict';
 const express = require('express'), compression = require('compression'), path = require('path'), cfg = require('./config');
-const D = require('./db'), P = require('./public'), A = require('./admin');
+const D = require('./db'), P = require('./public'), A = require('./admin'), AU = require('./auth');
 const app = express();
 app.set('trust proxy', /^\d+$/.test(cfg.trustProxy) ? +cfg.trustProxy : cfg.trustProxy);
 app.disable('x-powered-by');
@@ -11,6 +11,7 @@ app.use((req, res, next) => {
   next();
 });
 app.use(P.router);
+app.use(AU.router);
 app.use(A.router);
 /* admin panel: its own page with a strict content-security-policy (no inline script) */
 const adminCsp = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";

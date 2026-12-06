@@ -1,5 +1,6 @@
 package com.i3mitrakosh.sutrapix
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -21,11 +22,22 @@ class MainActivity : ComponentActivity(), EngineHost {
         super.onCreate(savedInstanceState)
         engine = Engine(this, this)
         engine.load()
+        handleLink(intent)
         setContent {
             SutrapixTheme {
                 AppScreen(vm = vm, engine = engine, onRetry = { engine.load() })
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleLink(intent)
+    }
+
+    private fun handleLink(i: Intent?) {
+        val u = i?.data ?: return
+        if (u.scheme == "sutrapix" && u.host == "auth") u.getQueryParameter("code")?.let { engine.authCode(it) }
     }
 
     override fun onEngineReady() = vm.onReady()

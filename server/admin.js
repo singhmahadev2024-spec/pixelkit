@@ -146,10 +146,32 @@ router.get('/admin/api/events', (req, res) => {
   res.json({ rows: D.all(`SELECT id,ts,type,tool,detail,platform,ok,ms,files,bytes,msg,browser,os,device,ver,country FROM events ${type ? 'WHERE type=?' : ''} ORDER BY id DESC LIMIT ${lim}`, ...(type ? [type] : [])) });
 });
 
+/* ---------- accounts ---------- */
+router.get('/admin/api/accounts', (req, res) => {
+  const rows = D.all(`SELECT u.id,u.email,u.name,u.created,u.last_login,u.logins,u.disabled,u.signup_via,u.platform,u.country,
+    (SELECT GROUP_CONCAT(provider) FROM identities i WHERE i.uid=u.id) providers, (u.pw_hash IS NOT NULL) has_pw,
+    (SELECT COUNT(*) FROM sessions s WHERE s.uid=u.id) sessions, (SELECT COUNT(*) FROM events e WHERE e.uid=u.id) events, (SELECT COUNT(*) FROM biodata b WHERE b.uid=u.id) has_bio
+    FROM users u ORDER BY u.created DESC LIMIT 1000`);
+  const t = D.get('SELECT COUNT(*) n, SUM(created>=?) today, SUM(last_login>=?) active7, SUM(disabled=1) disabled FROM users', Date.parse(S.dayStr() + 'T00:00:00+05:30'), Date.now() - 7 * 864e5);
+  res.json({ rows, totals: t, by: D.all('SELECT signup_via name, COUNT(*) n FROM users GROUP BY 1 ORDER BY n DESC') });
+});
+router.get('/admin/api/accounts/:id', (req, res) => {
+  const id = String(req.params.id).slice(0, 40), u = D.get('SELECT id,email,name,created,last_login,logins,disabled,signup_via,platform,country FROM users WHERE id=?', id);
+  if (!u) return res.status(404).json({ error: 'Not found' });
+  res.json({ user: u, identities: D.all('SELECT provider,email,created FROM identities WHERE uid=?', id), sessions: D.all('SELECT * FROM sessions WHERE uid=? ORDER BY started DESC LIMIT 100', id),
+    tools: D.all("SELECT tool, COUNT(*) runs, SUM(ok=0) fails FROM events WHERE uid=? AND type='tool_run' AND tool IS NOT NULL GROUP BY tool ORDER BY runs DESC LIMIT 30", id),
+    events: D.all('SELECT ts,type,tool,section,ok,ms,msg,detail FROM events WHERE uid=? ORDER BY id DESC LIMIT 300', id) });
+});
+router.post('/admin/api/accounts/:id/disable', (req, res) => { const d = req.body && req.body.disabled ? 1 : 0; const r = D.run('UPDATE users SET disabled=? WHERE id=?', d, String(req.params.id)); audit(req, d ? 'account_disabled' : 'account_enabled', req.params.id); res.json({ ok: !!r.changes }); });
+router.delete('/admin/api/accounts/:id', (req, res) => {
+  const id = String(req.params.id); D.tx(() => { D.run('UPDATE events SET uid=NULL WHERE uid=?', id); D.run('UPDATE sessions SET uid=NULL WHERE uid=?', id); D.run('DELETE FROM biodata WHERE uid=?', id); D.run('DELETE FROM identities WHERE uid=?', id); D.run('DELETE FROM users WHERE id=?', id); });
+  audit(req, 'account_deleted', id); res.json({ ok: true });
+});
+
 /* ---------- sessions, users and saved biodata ---------- */
 router.get('/admin/api/sessions', (req, res) => {
   const f = Date.parse(fromDay(days(req)) + 'T00:00:00+05:30'), lim = Math.max(1, Math.min(300, parseInt(req.query.limit, 10) || 100));
-  const rows = D.all(`SELECT sid,vid,platform,ver,started,last,ended,events,runs,errors,active_ms,total_ms,entry,browser,os,device,country,screen,lang,referrer FROM sessions WHERE last>=? ORDER BY last DESC LIMIT ${lim}`, f);
+  const rows = D.all(`SELECT sid,vid,uid,(SELECT email FROM users u WHERE u.id=sessions.uid) email,platform,ver,started,last,ended,events,runs,errors,active_ms,total_ms,entry,browser,os,device,country,screen,lang,referrer FROM sessions WHERE last>=? ORDER BY last DESC LIMIT ${lim}`, f);
   const t = D.get('SELECT COUNT(*) n, COUNT(DISTINCT vid) users, COALESCE(AVG(NULLIF(active_ms,0)),0) avg_active, COALESCE(AVG(NULLIF(total_ms,0)),0) avg_total, COALESCE(AVG(events),0) avg_events, SUM(ended IS NULL AND last<?) abandoned FROM sessions WHERE last>=?', Date.now() - 30 * 60e3, f);
   res.json({ rows, totals: t, now: Date.now() });
 });
@@ -228,7 +250,7 @@ router.post('/admin/api/password', (req, res) => {
 });
 router.get('/admin/api/audit', (req, res) => res.json({ rows: D.all('SELECT ts,actor,action,detail FROM audit ORDER BY id DESC LIMIT 200') }));
 router.get('/admin/api/export/:name.csv', (req, res) => {
-  const map = { sessions: 'SELECT started,last,ended,vid,platform,ver,events,runs,errors,active_ms,total_ms,entry,browser,os,device,country,screen,lang,referrer FROM sessions ORDER BY last DESC LIMIT 50000', biodata: 'SELECT vid,name,tpl,bytes,created,updated,saves,platform,ver FROM biodata ORDER BY updated DESC', events: 'SELECT ts,type,tool,section,platform,ok,ms,files,bytes,msg,detail,browser,os,device,ver,country FROM events ORDER BY id DESC LIMIT 50000', revenue: 'SELECT day,source,amount,currency,note FROM revenue ORDER BY ts DESC', uploads: 'SELECT name,mime,size,created,expires,platform,downloads,deleted,deleted_reason FROM uploads ORDER BY created DESC' };
+  const map = { accounts: 'SELECT email,name,signup_via,created,last_login,logins,disabled,platform,country FROM users ORDER BY created DESC', sessions: 'SELECT started,last,ended,vid,platform,ver,events,runs,errors,active_ms,total_ms,entry,browser,os,device,country,screen,lang,referrer FROM sessions ORDER BY last DESC LIMIT 50000', biodata: 'SELECT vid,name,tpl,bytes,created,updated,saves,platform,ver FROM biodata ORDER BY updated DESC', events: 'SELECT ts,type,tool,section,platform,ok,ms,files,bytes,msg,detail,browser,os,device,ver,country FROM events ORDER BY id DESC LIMIT 50000', revenue: 'SELECT day,source,amount,currency,note FROM revenue ORDER BY ts DESC', uploads: 'SELECT name,mime,size,created,expires,platform,downloads,deleted,deleted_reason FROM uploads ORDER BY created DESC' };
   const sql = map[req.params.name]; if (!sql) return res.status(404).end();
   const rows = D.all(sql), cols = rows[0] ? Object.keys(rows[0]) : [];
   const esc = v => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };

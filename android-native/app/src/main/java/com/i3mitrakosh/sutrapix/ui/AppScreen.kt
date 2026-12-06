@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -96,6 +97,7 @@ fun AppScreen(vm: MainViewModel, engine: Engine, onRetry: () -> Unit) {
                         )
                     }
                     HorizontalDivider(Modifier.padding(vertical = 8.dp, horizontal = 16.dp))
+                    DrawerAction("Sign in / account", Icons.Default.Person) { scope.launch { drawer.close() }; engine.openAccount() }
                     DrawerAction("Settings", Icons.Default.Settings) { scope.launch { drawer.close() }; engine.openSettings() }
                     DrawerAction("Check for updates", Icons.Default.Refresh) { scope.launch { drawer.close() }; engine.checkUpdates() }
                     DrawerAction("About Sutrapix", Icons.Default.Info) { scope.launch { drawer.close() }; vm.showAbout(true) }
