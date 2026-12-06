@@ -1,5 +1,5 @@
 'use strict';
-/* Matrimonial biodata maker: 2240 templates (14 layouts, 4 of them without a photo, x 20 Indian wedding colour themes x 8 decorations, 3 of them with Lord Ganesha), editable, live preview, save as PDF / PNG / JPG / JSON.
+/* Matrimonial biodata maker: 3920 templates, editable, live preview, save as PDF / PNG / JPG / JSON.
    Everything is drawn on a canvas on this device. */
 (function () {
   const PW = 1240, PH = 1754, M = 70;
@@ -7,22 +7,21 @@
   /* Indian wedding palettes: [name, main colour, accent, paper] */
   const THEMES = [['Kumkum Red', '#a8111c', '#d9a521', '#fff7e8'], ['Sindoor & Gold', '#c1272d', '#e6b325', '#fffaf0'], ['Haldi Gold', '#b8740a', '#7a1f1f', '#fffbea'], ['Mehendi Green', '#3b6a1f', '#c99a2e', '#f8faee'], ['Peacock Blue', '#0b5f7a', '#d9a441', '#f1fafb'], ['Rani Pink', '#c2185b', '#d9a93f', '#fff5f8'], ['Marigold', '#d9640b', '#8b1a1a', '#fff8ee'], ['Banarasi Purple', '#5b2a86', '#d9a73a', '#faf6ff'], ['Temple Maroon', '#6d0f1a', '#d4a84b', '#fdf3e3'], ['Lotus Pink', '#c94672', '#b88a2e', '#fff7f9'], ['Kanjivaram Green', '#0f5a3c', '#d7a62e', '#fbf8ec'], ['Vermilion & Cream', '#cf3a24', '#5a2a14', '#fff6ea'], ['Pichwai Teal', '#0d6b6e', '#e3a63b', '#f4fbf9'], ['Saffron', '#e0700c', '#7a1e1e', '#fffaf2'], ['Royal Maroon', '#7a1020', '#c9a24a', '#fffaf0'], ['Navy & Gold', '#12284c', '#d4af37', '#f8f9fc'], ['Gulaal Magenta', '#a8135a', '#e0b04a', '#fff4f9'], ['Chandan Sandal', '#8a5a2b', '#b8860b', '#fdf6ea'], ['Emerald Zari', '#0b5d4b', '#e0b84a', '#f6fbf8'], ['Mogra White & Red', '#b3202a', '#8a6d1d', '#ffffff']].map(([n, pri, acc, bg]) => ({ n, pri, acc, bg, ink: '#2a1a14' }));
   const LAYOUTS = [['Classic Band', 'band', 'bar', 1], ['Side Panel Left', 'sideL', 'underline', 1], ['Round Photo Banner', 'banner', 'card', 1], ['Elegant Centre', 'center', 'underline', 2], ['Side Panel Right', 'sideR', 'bar', 1], ['Minimal Serif', 'minimal', 'underline', 1], ['Band Cards', 'band', 'card', 2], ['Centre Pills', 'center', 'pill', 1], ['Minimal Accent', 'minimal', 'accent', 2], ['Traditional', 'trad', 'underline', 1], ['No photo: Centre', 'npC', 'underline', 1], ['No photo: Band', 'npB', 'card', 1], ['No photo: Side Panel', 'npS', 'bar', 1], ['No photo: Two Columns', 'npC', 'pill', 2]].map(([n, head, sec, cols]) => ({ n, head, sec, cols, photo: !/^np/.test(head) }));
-  const DECORS = ['Plain', 'Thin border', 'Double border', 'Corner ornaments', 'Wave ribbons', 'Ganesha full colour', 'Ganesha pattern', 'Ganesha in temple arch'];
+  const DECORS = ['Plain', 'Thin border', 'Double border', 'Corner ornaments', 'Wave ribbons', 'Ganesha full page', 'Ganesha pattern', 'Ganesha + corners', 'Parchment paper', 'Zari border', 'Floral corners', 'Watercolour pink', 'Diamond corners', 'Diamond strip'], DORDER = [5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 1, 2, 3, 4];
   const FONTS = [['Georgia', 'Georgia, serif', 'Georgia, serif'], ['Palatino', '"Palatino Linotype", Palatino, "Book Antiqua", serif', '"Palatino Linotype", Palatino, "Book Antiqua", serif'], ['Trebuchet', '"Trebuchet MS", Tahoma, sans-serif', '"Trebuchet MS", Tahoma, sans-serif'], ['Georgia + Verdana', 'Georgia, serif', 'Verdana, Geneva, sans-serif'], ['Times + Arial', '"Times New Roman", Times, serif', 'Arial, Helvetica, sans-serif']];
-  const NL = LAYOUTS.length, TPD = NL * 20, COUNT = TPD * 8;
-  const tplOf = i => { i = Math.max(0, Math.min(COUNT - 1, i | 0)); const L = i % NL, T = Math.floor(i / NL) % 20, Dx = Math.floor(i / TPD), D = Dx < 3 ? 5 + Dx : Dx - 3, F = (L + T + D) % 5; return { i, L, T, D, F, layout: LAYOUTS[L], theme: THEMES[T], decor: D, font: FONTS[F], name: `${LAYOUTS[L].n} · ${THEMES[T].n} · ${DECORS[D]}` }; };
+  const NL = LAYOUTS.length, TPD = NL * 20, COUNT = TPD * DECORS.length;
+  const tplOf = i => { i = Math.max(0, Math.min(COUNT - 1, i | 0)); const L = i % NL, T = Math.floor(i / NL) % 20, Dx = Math.floor(i / TPD), D = DORDER[Dx], F = (L + T + D) % 5; return { i, L, T, D, F, layout: LAYOUTS[L], theme: THEMES[T], decor: D, font: FONTS[F], name: `${LAYOUTS[L].n} · ${THEMES[T].n} · ${DECORS[D]}` }; };
 
   /* Lord Ganesha: 'auto' follows the template (decorations 6-8); the editor can add him to any template */
   const SANSKRIT = '॥ श्री गणेशाय नमः ॥';
-  const ganMode = (st, tpl) => { const m = st.gan || 'auto'; return m !== 'auto' ? m : tpl.decor === 5 || tpl.decor === 7 ? 'full' : tpl.decor === 6 ? 'tile' : 'none'; };
-  const ganStyle = (st, tpl) => { const m = st.ganStyle || 'auto'; return m !== 'auto' ? m : tpl.decor === 7 ? 'arch' : tpl.decor === 5 ? 'colour' : 'line'; };
+  const ganMode = (st, tpl) => { const m = st.gan || 'auto'; return m !== 'auto' ? m : [5, 7, 8].includes(tpl.decor) ? 'full' : tpl.decor === 6 ? 'tile' : 'none'; };
   const invOf = (st, tpl) => { const t = st.invoke === 'custom' ? st.invokeText : st.invoke; return ganMode(st, tpl) !== 'none' && (!t || /ganesh/i.test(t)) ? SANSKRIT : t; };
   const DEV = /[\u0900-\u097F]/, invFont = (t, px, fam) => DEV.test(t) ? `bold ${Math.round(px * 1.45)}px Karma, Kalam, "Noto Sans Devanagari", sans-serif` : `italic ${px}px ${fam}`;
   const HI = { 'Marriage Biodata': 'विवाह बायोडाटा', 'Personal Details': 'व्यक्तिगत विवरण', 'Education & Career': 'शिक्षा और व्यवसाय', 'Family Details': 'पारिवारिक विवरण', 'About Me': 'मेरे बारे में', 'Partner Expectations': 'जीवनसाथी से अपेक्षाएँ', 'Contact Details': 'संपर्क विवरण', 'Date of Birth': 'जन्म तिथि', 'Time of Birth': 'जन्म समय', 'Place of Birth': 'जन्म स्थान', 'Height': 'ऊँचाई', 'Complexion': 'रंग', 'Blood Group': 'रक्त समूह', 'Marital Status': 'वैवाहिक स्थिति', 'Religion': 'धर्म', 'Caste': 'जाति', 'Gotra': 'गोत्र', 'Rashi': 'राशि', 'Nakshatra': 'नक्षत्र', 'Manglik': 'मांगलिक', 'Diet': 'आहार', 'Education': 'शिक्षा', 'Occupation': 'व्यवसाय', 'Company': 'कंपनी', 'Annual Income': 'वार्षिक आय', 'Work Location': 'कार्य स्थान', "Father's Name": 'पिता का नाम', "Father's Occupation": 'पिता का व्यवसाय', "Mother's Name": 'माता का नाम', "Mother's Occupation": 'माता का व्यवसाय', 'Brothers': 'भाई', 'Sisters': 'बहन', 'Family Type': 'परिवार का प्रकार', 'Family Status': 'पारिवारिक स्थिति', 'Native Place': 'मूल निवास', 'Address': 'पता', 'Phone': 'फ़ोन', 'Email': 'ईमेल' };
   const INVOKE = [['', 'None'], ['|| Shree Ganeshaya Namah ||', 'Shree Ganeshaya Namah'], ['॥ श्री गणेशाय नमः ॥', 'श्री गणेशाय नमः (Hindi)'], ['ॐ', 'Om'], ['|| Jai Shree Krishna ||', 'Jai Shree Krishna'], ['Bismillah ir-Rahman ir-Rahim', 'Bismillah'], ['Ik Onkar', 'Ik Onkar'], ['custom', 'Write my own…']];
   const R = (l, v = '') => ({ l, v });
   const defaults = () => ({
-    v: 1, lang: 'en', title: 'Marriage Biodata', name: '', invoke: '|| Shree Ganeshaya Namah ||', invokeText: '', photo: '', photoCfg: { shape: 'auto', zoom: 100, x: 0, y: 0, bgOn: false, bgc: '#ffffff' }, font: 'auto', gan: 'auto', ganStyle: 'auto', gOp: 11.5, partPages: false, paper: '', ink: '', secStyle: 'auto', cols: 'auto', border: 'auto', lh: 100, lw: 40, fontScale: 100, auto: true, hideEmpty: true, pri: '', acc: '', touched: false,
+    v: 1, lang: 'en', title: 'Marriage Biodata', name: '', invoke: '|| Shree Ganeshaya Namah ||', invokeText: '', photo: '', photoCfg: { shape: 'auto', zoom: 100, x: 0, y: 0, bgOn: false, bgc: '#ffffff' }, font: 'auto', gan: 'auto', ganPic: 'auto', gOp: 11.5, partPages: false, paper: '', ink: '', secStyle: 'auto', cols: 'auto', border: 'auto', lh: 100, lw: 40, fontScale: 100, auto: true, hideEmpty: true, pri: '', acc: '', touched: false,
     sections: [
       { id: 's1', title: 'Personal Details', show: true, rows: ['Date of Birth', 'Time of Birth', 'Place of Birth', 'Height', 'Complexion', 'Blood Group', 'Marital Status', 'Religion', 'Caste', 'Gotra', 'Rashi', 'Nakshatra', 'Manglik', 'Diet'].map(l => R(l)) },
       { id: 's2', title: 'Education & Career', show: true, rows: ['Education', 'Occupation', 'Company', 'Annual Income', 'Work Location'].map(l => R(l)) },
@@ -99,20 +98,57 @@
     else { x.fillStyle = C.tint; x.fillRect(r.x, r.y, r.w, r.h); x.fillStyle = C.soft; x.beginPath(); x.arc(r.x + r.w / 2, r.y + r.h * .38, r.w * .2, 0, 7); x.fill(); x.beginPath(); x.ellipse(r.x + r.w / 2, r.y + r.h * 1.02, r.w * .38, r.h * .34, 0, 0, 7); x.fill(); x.fillStyle = C.pri; x.globalAlpha = .6; x.font = `${r.w * .1}px sans-serif`; x.textAlign = 'center'; x.fillText('Photo', r.x + r.w / 2, r.y + r.h * .94); x.globalAlpha = 1; x.textAlign = 'left'; }
     x.restore(); x.save(); shapePath(x, r, shape); x.lineWidth = 8; x.strokeStyle = C.acc; x.stroke(); x.restore();
   }
+  /* ---------- paper and ornaments for the newer decorations ---------- */
+  const rnd = seed => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  function bgStyle(x, C, D) {
+    if (D === 8) {   /* aged parchment */
+      const gr = x.createRadialGradient(PW / 2, PH / 2, 120, PW / 2, PH / 2, PH * .75); gr.addColorStop(0, '#f8ecd2'); gr.addColorStop(1, '#e2c68c'); x.fillStyle = gr; x.fillRect(0, 0, PW, PH);
+      const r = rnd(7); for (let i = 0; i < 2600; i++) { x.fillStyle = `rgba(120,80,30,${.03 + r() * .05})`; x.fillRect(r() * PW, r() * PH, 1 + r() * 2.2, 1 + r() * 2.2); }
+      for (let i = 0; i < 14; i++) { const cx = r() * PW, cy = r() * PH, g2 = x.createRadialGradient(cx, cy, 0, cx, cy, 90 + r() * 160); g2.addColorStop(0, 'rgba(150,100,40,.07)'); g2.addColorStop(1, 'rgba(150,100,40,0)'); x.fillStyle = g2; x.fillRect(0, 0, PW, PH); }
+    } else if (D === 11) {   /* pink watercolour wash */
+      const r = rnd(11); for (let i = 0; i < 12; i++) { const cx = r() * PW, cy = r() * PH, rad = 260 + r() * 360, g2 = x.createRadialGradient(cx, cy, 0, cx, cy, rad); g2.addColorStop(0, mixHex(C.pri, '#ffffff', .72) + '88'); g2.addColorStop(1, mixHex(C.pri, '#ffffff', .72) + '00'); x.fillStyle = g2; x.fillRect(0, 0, PW, PH); }
+    }
+  }
+  function vineCorner(x, X, Y, sx, sy, col, size, lw) {
+    x.save(); x.translate(X, Y); x.scale(sx * size / 100, sy * size / 100); x.strokeStyle = col; x.fillStyle = col; x.lineCap = 'round'; x.lineWidth = lw * 100 / size;
+    const spiral = (cx, cy, r, a0, dir) => { x.beginPath(); for (let t = 0; t <= 1.001; t += .03) { const a = a0 + dir * t * 8.5, rr = r * (1 - t * .86), px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr; t ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); };
+    const leaf = (px, py, ang, len) => { x.save(); x.translate(px, py); x.rotate(ang); x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(len * .5, -len * .38, len, 0); x.quadraticCurveTo(len * .5, len * .38, 0, 0); x.fill(); x.restore(); };
+    x.beginPath(); x.moveTo(6, 6); x.bezierCurveTo(50, 34, 100, -6, 168, 24); x.stroke(); x.beginPath(); x.moveTo(6, 6); x.bezierCurveTo(34, 50, -6, 100, 24, 168); x.stroke();
+    spiral(176, 36, 14, 3.3, 1); spiral(36, 176, 14, 3.3, -1); spiral(86, 44, 11, 0, 1); spiral(44, 86, 11, 0, -1);
+    for (const [px, py, a] of [[40, 26, -.5], [70, 30, .5], [112, 18, -.4], [140, 34, .4]]) { leaf(px, py, a, 15); leaf(py, px, Math.PI / 2 - a, 15); }
+    for (let k = 0; k < 6; k++) leaf(14, 14, k * 1.0472 + .3, 20); x.beginPath(); x.arc(14, 14, 5, 0, 7); x.fillStyle = '#ffffff'; x.fill(); x.stroke();
+    x.restore();
+  }
+  const diamond = (x, cx, cy, r) => { x.beginPath(); x.moveTo(cx, cy - r); x.lineTo(cx + r, cy); x.lineTo(cx, cy + r); x.lineTo(cx - r, cy); x.closePath(); };
+  const decorOf = (st, tpl) => st && st.border && st.border !== 'auto' ? +st.border : tpl.decor === 5 ? 1 : tpl.decor === 6 ? 2 : tpl.decor === 7 ? 3 : tpl.decor;
   function decor(x, tpl, C, g, page, st) {
-    const D = st && st.border && st.border !== 'auto' ? +st.border : tpl.decor === 5 ? 1 : tpl.decor === 6 ? 2 : tpl.decor === 7 ? 3 : tpl.decor; x.save(); x.lineJoin = 'round';
+    const D = decorOf(st, tpl); x.save(); x.lineJoin = 'round';
     if (D === 1) { x.strokeStyle = C.acc; x.lineWidth = 3; x.strokeRect(26, 26, PW - 52, PH - 52); }
     else if (D === 2) { x.strokeStyle = C.pri; x.lineWidth = 8; x.strokeRect(22, 22, PW - 44, PH - 44); x.strokeStyle = C.acc; x.lineWidth = 2; x.strokeRect(40, 40, PW - 80, PH - 80); }
     else if (D === 3) { x.strokeStyle = C.acc; x.fillStyle = C.acc; x.lineWidth = 3; for (const [cx, cy, sx, sy] of [[34, 34, 1, 1], [PW - 34, 34, -1, 1], [34, PH - 34, 1, -1], [PW - 34, PH - 34, -1, -1]]) { x.beginPath(); x.moveTo(cx, cy + sy * 120); x.lineTo(cx, cy); x.lineTo(cx + sx * 120, cy); x.stroke(); x.beginPath(); x.moveTo(cx + sx * 16, cy + sy * 16); x.lineTo(cx + sx * 16, cy + sy * 70); x.moveTo(cx + sx * 16, cy + sy * 16); x.lineTo(cx + sx * 70, cy + sy * 16); x.lineWidth = 1.5; x.stroke(); x.lineWidth = 3; x.beginPath(); x.arc(cx + sx * 16, cy + sy * 16, 7, 0, 7); x.fill(); } }
     else if (D === 4) { const wave = (y0, up, col, a) => { x.fillStyle = col; x.globalAlpha = a; x.beginPath(); x.moveTo(0, up ? 0 : PH); x.lineTo(0, y0); for (let i = 0; i <= PW; i += 20) x.lineTo(i, y0 + Math.sin(i / 120 + (up ? 0 : 2)) * 14); x.lineTo(PW, up ? 0 : PH); x.closePath(); x.fill(); x.globalAlpha = 1; }; wave(g.head === 'band' || g.head === 'banner' ? -40 : 46, true, C.acc, .55); wave(PH - 50, false, C.pri, .9); wave(PH - 28, false, C.acc, .7); }
+    else if (D === 9) {   /* zari border: a band of small diamonds */
+      x.fillStyle = C.pri; x.fillRect(14, 14, PW - 28, 36); x.fillRect(14, PH - 50, PW - 28, 36); x.fillRect(14, 14, 36, PH - 28); x.fillRect(PW - 50, 14, 36, PH - 28);
+      x.fillStyle = C.acc; for (let t = 32; t < PW - 20; t += 28) { diamond(x, t, 32, 7); x.fill(); diamond(x, t, PH - 32, 7); x.fill(); } for (let t = 32; t < PH - 20; t += 28) { diamond(x, 32, t, 7); x.fill(); diamond(x, PW - 32, t, 7); x.fill(); }
+      x.strokeStyle = C.acc; x.lineWidth = 2.5; x.strokeRect(58, 58, PW - 116, PH - 116); x.lineWidth = 1.5; x.strokeRect(8, 8, PW - 16, PH - 16);
+    } else if (D === 10 || D === 11) { const col = D === 11 ? mixHex(C.pri, '#ffffff', .35) : C.acc; for (const [cx, cy, sx, sy] of [[26, 26, 1, 1], [PW - 26, 26, -1, 1], [26, PH - 26, 1, -1], [PW - 26, PH - 26, -1, -1]]) vineCorner(x, cx, cy, sx, sy, col, D === 11 ? 190 : 150, 2.6); }
+    else if (D === 12) {   /* nested diamonds in the corners with a hairline frame */
+      x.strokeStyle = C.acc; x.lineWidth = 1.6; x.strokeRect(30, 30, PW - 60, PH - 60);
+      for (const [cx, cy] of [[46, 46], [PW - 46, 46], [46, PH - 46], [PW - 46, PH - 46]]) { x.fillStyle = C.bg; diamond(x, cx, cy, 34); x.fill(); x.strokeStyle = C.acc; x.lineWidth = 2.4; x.stroke(); diamond(x, cx, cy, 22); x.stroke(); x.fillStyle = C.pri; diamond(x, cx, cy, 11); x.fill(); }
+      x.fillStyle = C.acc; for (const [cx, cy] of [[PW / 2, 30], [PW / 2, PH - 30], [30, PH / 2], [PW - 30, PH / 2]]) { x.beginPath(); x.arc(cx, cy, 5, 0, 7); x.fill(); }
+    } else if (D === 13) {   /* a repeating diamond and circle strip, top and bottom */
+      const cols = [C.pri, C.acc, mixHex(C.pri, '#ffffff', .45)];
+      for (const y0 of [0, PH - 38]) { x.fillStyle = mixHex(C.pri, '#ffffff', .9); x.fillRect(0, y0, PW, 38); for (let t = 0, k = 0; t < PW + 40; t += 38, k++) { x.fillStyle = cols[k % 3]; if (k % 2) { x.beginPath(); x.arc(t + 19, y0 + 19, 9, 0, 7); x.fill(); } else { diamond(x, t + 19, y0 + 19, 13); x.fill(); } } }
+    }
     x.restore();
   }
   function paintPage(x, st, tpl, P, page, photoImg) {
     const C = colsOf(st, tpl), g = P.g, fam = fontOf(st, tpl), L = tpl.layout, fs = P.fs;
     x.fillStyle = C.bg; x.fillRect(0, 0, PW, PH); x.textBaseline = 'alphabetic'; x.textAlign = 'left';
     const gm = ganMode(st, tpl);
-    if (gm === 'tile' && window.GANESHA) GANESHA.tile(x, PW, PH, C.pri, (st.gOp || 11.5) * .0087 * (ganStyle(st, tpl) === 'line' ? 1 : 1.6), 150, ganStyle(st, tpl));
-    else if (gm === 'full' && window.GANESHA) { const mx = g.sbW ? (g.head === 'sideL' ? g.sideX + g.sbW + (PW - g.sideX - g.sbW) / 2 : g.sideX / 2) : PW / 2; { const gs = ganStyle(st, tpl); GANESHA.draw(x, mx, PH / 2 + 10, PH * (gs === 'arch' ? .94 : .9), C.pri, (st.gOp || 11.5) / 100 * (gs === 'line' ? 1 : 1.9), gs); }; }
+    bgStyle(x, C, decorOf(st, tpl));
+    if (P.gimg && gm === 'tile') GANESHA.tile(x, P.gimg, PW, PH, Math.min(.9, (st.gOp || 11.5) * .02), 170, C.pri);
+    else if (P.gimg && gm === 'full') { const mx = g.sbW ? (g.head === 'sideL' ? g.sideX + g.sbW + (PW - g.sideX - g.sbW) / 2 : g.sideX / 2) : PW / 2; GANESHA.draw(x, P.gimg, mx, PH / 2 + 10, (g.sbW ? PW - g.sbW : PW) * .92, PH * .86, Math.min(.9, (st.gOp || 11.5) * .02)); }
     if (g.sbW) { x.fillStyle = C.pri; x.fillRect(g.sideX, 0, g.sbW, PH); x.fillStyle = C.acc; x.fillRect(g.sideX + (g.head === 'sideL' ? g.sbW - 8 : 0), 0, 8, PH); }
     decor(x, tpl, C, g, page, st);
     const invText = invOf(st, tpl), title = tr(st, st.title), name = st.name || 'Full Name';
@@ -154,6 +190,7 @@
     try { await Promise.all([document.fonts.load('bold 24px Karma', SANSKRIT), document.fonts.load('30px Karma', 'ॐ')]); } catch (e) { }
     const img = await loadImg(st.photoShown || st.photo); let P = null, sc = Math.max(.5, st.fontScale / 100);
     if (st.auto && !st.partPages) { for (let s = Math.min(1.2, sc * 1.2); s >= .62; s -= .04) { P = plan(st, tpl, s, mctx); if (P.pages === 1) break; } if (P.pages > 1) P = plan(st, tpl, .8, mctx); } else P = plan(st, tpl, sc, mctx);
+    if (ganMode(st, tpl) !== 'none' && window.GANESHA) { try { P.gimg = await GANESHA.load(GANESHA.pickFor(st, tpl)); } catch (e) { P.gimg = null; } }
     const pages = []; for (let p = 0; p < P.pages; p++) { const c = document.createElement('canvas'); c.width = PW * f; c.height = PH * f; const x = c.getContext('2d'); x.scale(f, f); paintPage(x, st, tpl, P, p, img); pages.push(c); } return pages;
   }
 
@@ -178,7 +215,7 @@
       el('label', { className: 'bio-f' }, 'Go to # ', el('input', { type: 'number', min: 1, max: COUNT, style: 'width:80px', placeholder: '1-' + COUNT, onkeydown: e => { if (e.key === 'Enter' && e.target.value) openEditor(+e.target.value - 1); } })),
       el('button', { type: 'button', className: 'primary', textContent: state.touched ? 'Continue my biodata' : 'Start with template 1', onclick: () => openEditor(+(localStorage.getItem(KEY + '.tpl') || 0)) }));
     const grid = el('div', { className: 'bio-grid', id: 'bio-grid' }), pager = el('div', { className: 'bio-pager', id: 'bio-pager' });
-    const CATS = [['All templates', {}], ['Ganesha: full colour', { D: '5' }], ['Ganesha: temple arch', { D: '7' }], ['Ganesha: pattern', { D: '6' }], ['Traditional (no Ganesha)', { D: '0,1,2,3,4' }], ['With photo', { P: '0' }], ['No photo', { P: '1' }]];
+    const CATS = [['All templates', {}], ['Ganesha: full page', { D: '5' }], ['Ganesha: pattern', { D: '6' }], ['Ganesha + corners', { D: '7' }], ['Parchment paper', { D: '8' }], ['Zari border', { D: '9' }], ['Floral corners', { D: '10' }], ['Watercolour pink', { D: '11' }], ['Diamond corners', { D: '12' }], ['Diamond strip', { D: '13' }], ['Classic borders', { D: '0,1,2,3,4' }], ['With photo', { P: '0' }], ['No photo', { P: '1' }]];
     const cats = el('div', { className: 'bio-cats', role: 'tablist' }, ...CATS.map(([n, f], i) => { const on = JSON.stringify(f) === JSON.stringify(catF); let c = 0; const keep = flt; flt = { L: '', T: '', D: '', P: '', ...f }; c = filtered().length; flt = keep; return el('button', { type: 'button', className: 'bio-cat' + (on ? ' on' : ''), role: 'tab', 'aria-selected': String(on), onclick: () => { catF = f; flt = { L: '', T: '', D: '', P: '', ...f }; page = 0; box.innerHTML = ''; window.renderBiodataHome(box); } }, n, el('small', { textContent: c + ' templates' })); }));
     box.append(head, cats, tools, grid, pager); renderGrid();
   };
@@ -219,14 +256,14 @@
       const tp = el('details', { open: true }, el('summary', { textContent: 'Design' }),
         field('Language of labels', sel(state, 'lang', [['en', 'English'], ['hi', 'हिन्दी (Hindi)']])), field('Heading', inp(state, 'title')), field('Blessing line', sel(state, 'invoke', INVOKE, () => { build(); change(); })), state.invoke === 'custom' ? field('Your blessing line', inp(state, 'invokeText')) : '',
         field('Main colour', el('span', {}, inp(state, 'pri', 'color', { value: state.pri || tplOf(tplIndex).theme.pri }), ' ', el('button', { type: 'button', className: 'linkbtn', textContent: 'Use template colours', onclick: () => { state.pri = ''; state.acc = ''; build(); change(); } }))), field('Accent colour', inp(state, 'acc', 'color', { value: state.acc || tplOf(tplIndex).theme.acc })),
-        field('Lord Ganesha picture', sel(state, 'gan', [['auto', 'Follow the template'], ['none', 'None'], ['full', 'Big picture on the whole page'], ['tile', 'Repeating pattern']])), field('Ganesha style', sel(state, 'ganStyle', [['auto', 'Follow the template'], ['colour', 'Full colour painting'], ['arch', 'Full colour in a temple arch'], ['line', 'One-colour line art']])), field('Font', sel(state, 'font', [['auto', 'Template default'], ...FONTS.map((f, k) => [String(k), f[0]])])), chk(state, 'auto', 'Fit everything on one page automatically'), field('Text size', inp(state, 'fontScale', 'range', { min: 60, max: 130 })), chk(state, 'hideEmpty', 'Hide rows I leave empty'));
+        field('Lord Ganesha picture', sel(state, 'gan', [['auto', 'Follow the template'], ['none', 'None'], ['full', 'Big picture on the whole page'], ['tile', 'Repeating pattern']])), field('Ganesha picture', sel(state, 'ganPic', [['auto', 'Follow the template'], ...GANESHA.PICS.map(p => [p.id, p.cat + ': ' + p.name])])), field('Font', sel(state, 'font', [['auto', 'Template default'], ...FONTS.map((f, k) => [String(k), f[0]])])), chk(state, 'auto', 'Fit everything on one page automatically'), field('Text size', inp(state, 'fontScale', 'range', { min: 60, max: 130 })), chk(state, 'hideEmpty', 'Hide rows I leave empty'));
       const mo = el('details', {}, el('summary', { textContent: 'More design options' }),
         field('Section heading style', sel(state, 'secStyle', [['auto', 'Template default'], ['bar', 'Coloured bar'], ['underline', 'Underline'], ['card', 'Soft card'], ['pill', 'Pill'], ['accent', 'Accent mark']])),
         field('Columns', sel(state, 'cols', [['auto', 'Template default'], ['1', 'One column'], ['2', 'Two columns']])),
-        field('Border and corners', sel(state, 'border', [['auto', 'Template default'], ['0', 'Plain'], ['1', 'Thin border'], ['2', 'Double border'], ['3', 'Corner ornaments'], ['4', 'Wave ribbons']])),
+        field('Border and corners', sel(state, 'border', [['auto', 'Template default'], ['0', 'Plain'], ['1', 'Thin border'], ['2', 'Double border'], ['3', 'Corner ornaments'], ['4', 'Wave ribbons'], ['8', 'Parchment paper'], ['9', 'Zari border'], ['10', 'Floral corners'], ['11', 'Watercolour pink'], ['12', 'Diamond corners'], ['13', 'Diamond strip']])),
         field('Paper colour', el('span', {}, inp(state, 'paper', 'color', { value: state.paper || tplOf(tplIndex).theme.bg }), ' ', el('button', { type: 'button', className: 'linkbtn', textContent: 'Reset', onclick: () => { state.paper = ''; state.ink = ''; build(); change(); } }))),
         field('Text colour', inp(state, 'ink', 'color', { value: state.ink || tplOf(tplIndex).theme.ink })),
-        field('Ganesha picture strength', inp(state, 'gOp', 'range', { min: 3, max: 30, step: 0.5 })),
+        field('Ganesha picture strength', inp(state, 'gOp', 'range', { min: 3, max: 45, step: 0.5 })),
         chk(state, 'partPages', 'Start each part (section) on its own page'),
         field('Line spacing', inp(state, 'lh', 'range', { min: 80, max: 150 })),
         field('Label column width', inp(state, 'lw', 'range', { min: 25, max: 60 })));

@@ -103,3 +103,7 @@ Designed and developed by I3 Mitrakosh Infotech Private Limited.
 
 ## Third-party libraries (MIT)
 qrcode-generator (QR codes), omggif (GIF read/write), heic2any (HEIC decoding), plus the PDF, Office and OCR libraries already listed in `www/vendor`.
+
+## Ganesha pictures
+
+The Lord Ganesha pictures in `www/img/ganesha` were supplied by the app owner. Confirm you hold the rights to publish them before you distribute the app.
