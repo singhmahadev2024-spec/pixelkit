@@ -1,0 +1,135 @@
+package com.i3mitrakosh.sutrapix.web
+
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.Uri
+import android.webkit.ConsoleMessage
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.webkit.WebViewAssetLoader
+import com.i3mitrakosh.sutrapix.core.FileSaver
+import com.i3mitrakosh.sutrapix.core.UpdateInstaller
+
+/** Callbacks from the engine to the screen layer. */
+interface EngineHost {
+    fun onEngineReady()
+    fun onEngineError(message: String)
+    fun onBackNotConsumed()
+}
+
+/**
+ * Owns the single WebView that runs the Sutrapix engine (the same code as the website and desktop app).
+ * It is created once per activity and re-attached by Compose, so tools keep their state while the user moves between modules.
+ */
+class Engine(private val activity: ComponentActivity, private val host: EngineHost) {
+
+    private var chooserCallback: ValueCallback<Array<Uri>>? = null
+    private val chooser: ActivityResultLauncher<Intent> =
+        activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+            chooserCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
+            chooserCallback = null
+        }
+
+    private val saver = FileSaver(activity) { intent -> activity.runOnUiThread { runCatching { activity.startActivity(intent) } } }
+    private val updater = UpdateInstaller(
+        activity,
+        startActivity = { i -> activity.runOnUiThread { runCatching { activity.startActivity(i) } } },
+        progress = { d, t -> js("window.PKUpdateProgress&&PKUpdateProgress($d,$t)") },
+        state = { m -> js("window.PKUpdateState&&PKUpdateState(" + org.json.JSONObject.quote(m) + ")") },
+    )
+    private val bridge = WebBridge(
+        saver, updater,
+        openExternal = { u -> activity.runOnUiThread { runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, u)) } } },
+        backResult = { consumed -> activity.runOnUiThread { if (!consumed) host.onBackNotConsumed() } },
+    )
+    private val loader = WebViewAssetLoader.Builder()
+        .setDomain(DOMAIN)
+        .addPathHandler("/app/", WebAssets(activity))
+        .build()
+
+    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+    val webView: WebView = WebView(activity).apply {
+        setBackgroundColor(Color.parseColor("#FCF7EC"))
+        overScrollMode = WebView.OVER_SCROLL_NEVER
+        if (activity.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) WebView.setWebContentsDebuggingEnabled(true)
+        settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            databaseEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            setSupportZoom(false)
+            builtInZoomControls = false
+            mediaPlaybackRequiresUserGesture = true
+            cacheMode = WebSettings.LOAD_DEFAULT
+        }
+        addJavascriptInterface(bridge, "PKNative")
+        webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                loader.shouldInterceptRequest(request.url)
+
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                if (request.url.host == DOMAIN) return false
+                runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, request.url)) }
+                return true
+            }
+
+            override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) { failed = false }
+
+            override fun onPageFinished(view: WebView, url: String) { if (!failed) host.onEngineReady() }
+
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (request.isForMainFrame) { failed = true; host.onEngineError(error.description?.toString() ?: "The engine could not start") }
+            }
+        }
+        webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(w: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                chooserCallback?.onReceiveValue(null)
+                chooserCallback = cb
+                return try { chooser.launch(params.createIntent()); true }
+                catch (e: ActivityNotFoundException) { chooserCallback = null; false }
+            }
+            override fun onConsoleMessage(m: ConsoleMessage): Boolean = true
+        }
+    }
+
+    private var failed = false
+
+    fun load() { failed = false; webView.loadUrl("https://$DOMAIN/app/index.html") }
+
+    /** Switch to a module. Retries briefly in case the engine is still starting. */
+    fun go(moduleId: String) = js("(function t(n){if(window.pkGo){pkGo('" + moduleId.replace("'", "") + "')}else if(n<60){setTimeout(function(){t(n+1)},100)}})(0)")
+
+    fun openSettings() = js("window.PKUI&&PKUI.settings()")
+
+    fun toggleTools() = js("window.pkSide&&pkSide()")
+
+    fun checkUpdates() = js("window.PKUpdate&&PKUpdate.check(true)")
+
+    /** Asks the engine to close a dialog or step back first; it answers through [WebBridge.backResult]. */
+    fun back() {
+        webView.evaluateJavascript("(function(){return typeof window.PKBackNative==='function'?(PKBackNative(),1):0})()") { r ->
+            if (r != "1") host.onBackNotConsumed()
+        }
+    }
+
+    fun destroy() { webView.removeJavascriptInterface("PKNative"); webView.destroy() }
+
+    private fun js(code: String) { activity.runOnUiThread { webView.evaluateJavascript(code, null) } }
+
+    companion object { const val DOMAIN = "appassets.androidplatform.net" }
+}

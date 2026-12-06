@@ -1,0 +1,1 @@
+-keepclassmembers class com.i3mitrakosh.sutrapix.web.WebBridge { @android.webkit.JavascriptInterface <methods>; }

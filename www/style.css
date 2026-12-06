@@ -56,8 +56,8 @@ button.ghost,.btn{background:var(--card);color:var(--ink);border:1px solid var(-
 .toast.show{opacity:1;transform:translate(-50%,0)}
 @media (max-width:760px){
   #menu{display:block}
-  aside{position:fixed;top:48px;bottom:0;left:0;z-index:9;transform:translateX(-100%);transition:.2s;box-shadow:4px 0 20px rgba(0,0,0,.25)}
-  aside.open{transform:none}
+  aside{position:fixed;top:48px;bottom:0;left:0;z-index:9;transform:translateX(-100%);visibility:hidden;transition:transform .2s,visibility 0s .2s;box-shadow:none;width:min(84vw,300px);padding-bottom:max(10px,env(safe-area-inset-bottom));overscroll-behavior:contain}
+  aside.open{transform:none;visibility:visible;transition:transform .2s;box-shadow:4px 0 20px rgba(0,0,0,.25)}
   main{padding:14px}
   .card{flex-wrap:wrap}
 }

@@ -107,3 +107,6 @@ qrcode-generator (QR codes), omggif (GIF read/write), heic2any (HEIC decoding), 
 ## Ganesha pictures
 
 The Lord Ganesha pictures in `www/img/ganesha` were supplied by the app owner. Confirm you hold the rights to publish them before you distribute the app.
+
+## Android (native app)
+`android-native/` is a Kotlin / Jetpack Compose (Material 3, MVVM, single activity) app. It has a native top bar and navigation drawer for every module, a native file picker, save-to-Downloads and share bridge, and an in-app updater. The tools themselves are the bundled `www/` engine, so Android behaves exactly like the website and desktop app. Build: `cd android-native && gradle assembleRelease` (Android SDK required).

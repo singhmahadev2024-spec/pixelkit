@@ -205,7 +205,7 @@
   async function refreshPhoto() { if (!state.photo) { state.photoShown = ''; return; } if (!state.photoCfg.bgOn) { state.photoShown = ''; return; } const c = await dataToCanvas(state.photo), cut = await cutOut(c, { method: 'person', tol: 40, edge: -1, soft: 1.5, clean: true }), out = placeOnBackground(cut, { style: 'solid', bgc: state.photoCfg.bgc === 'custom' ? '#ffffff' : state.photoCfg.bgc, custom: state.photoCfg.bgc }); state.photoShown = out.toDataURL('image/jpeg', .9); }
 
   /* ---------- gallery ---------- */
-  let galleryEl, page = 0, flt = { L: '', T: '', D: '', P: '' }, catF = {};
+  let galleryEl, page = 0, flt = { L: '', T: '', D: '', P: '', G: '' }, catF = {};
   const PER = 20;
   window.renderBiodataHome = function (box) {
     galleryEl = box; box.innerHTML = '';
@@ -216,10 +216,20 @@
       el('button', { type: 'button', className: 'primary', textContent: state.touched ? 'Continue my biodata' : 'Start with template 1', onclick: () => openEditor(+(localStorage.getItem(KEY + '.tpl') || 0)) }));
     const grid = el('div', { className: 'bio-grid', id: 'bio-grid' }), pager = el('div', { className: 'bio-pager', id: 'bio-pager' });
     const CATS = [['All templates', {}], ['Ganesha: full page', { D: '5' }], ['Ganesha: pattern', { D: '6' }], ['Ganesha + corners', { D: '7' }], ['Parchment paper', { D: '8' }], ['Zari border', { D: '9' }], ['Floral corners', { D: '10' }], ['Watercolour pink', { D: '11' }], ['Diamond corners', { D: '12' }], ['Diamond strip', { D: '13' }], ['Classic borders', { D: '0,1,2,3,4' }], ['With photo', { P: '0' }], ['No photo', { P: '1' }]];
-    const cats = el('div', { className: 'bio-cats', role: 'tablist' }, ...CATS.map(([n, f], i) => { const on = JSON.stringify(f) === JSON.stringify(catF); let c = 0; const keep = flt; flt = { L: '', T: '', D: '', P: '', ...f }; c = filtered().length; flt = keep; return el('button', { type: 'button', className: 'bio-cat' + (on ? ' on' : ''), role: 'tab', 'aria-selected': String(on), onclick: () => { catF = f; flt = { L: '', T: '', D: '', P: '', ...f }; page = 0; box.innerHTML = ''; window.renderBiodataHome(box); } }, n, el('small', { textContent: c + ' templates' })); }));
+    const cats = el('div', { className: 'bio-cats', role: 'tablist' }, ...CATS.map(([n, f], i) => { const on = JSON.stringify(f) === JSON.stringify(catF); let c = 0; const keep = flt; flt = { L: '', T: '', D: '', P: '', G: '', ...f }; c = filtered().length; flt = keep; return el('button', { type: 'button', className: 'bio-cat' + (on ? ' on' : ''), role: 'tab', 'aria-selected': String(on), onclick: () => { catF = f; flt = { L: '', T: '', D: '', P: '', G: '', ...f }; page = 0; box.innerHTML = ''; window.renderBiodataHome(box); } }, n, el('small', { textContent: c + ' templates' })); }));
     box.append(head, cats, tools, grid, pager); renderGrid();
   };
-  function filtered() { const out = []; for (let i = 0; i < COUNT; i++) { const t = tplOf(i); if ((flt.L === '' || t.L === +flt.L) && (flt.T === '' || t.T === +flt.T) && (flt.D === '' || String(flt.D).split(',').includes(String(t.D))) && (!flt.P || (flt.P === '0') === t.layout.photo)) out.push(i); } return out; }
+  /* left sidebar: template styles and Ganesha picture groups; each entry filters the gallery */
+  const STYLE_CATS = [['All templates', {}], ['Ganesha: full page', { D: '5' }], ['Ganesha: pattern', { D: '6' }], ['Ganesha + corners', { D: '7' }], ['Parchment paper', { D: '8' }], ['Zari border', { D: '9' }], ['Floral corners', { D: '10' }], ['Watercolour pink', { D: '11' }], ['Diamond corners', { D: '12' }], ['Diamond strip', { D: '13' }], ['Classic borders', { D: '0,1,2,3,4' }]];
+  window.bioSidebar = function (nav, after) {
+    const count = f => { const keep = flt; flt = { L: '', T: '', D: '', P: '', G: '', ...f }; const c = filtered().length; flt = keep; return c; };
+    const apply = f => { catF = f; flt = { L: '', T: '', D: '', P: '', G: '', ...f }; page = 0; if (galleryEl && galleryEl.isConnected) { galleryEl.innerHTML = ''; window.renderBiodataHome(galleryEl); } after && after(); };
+    const on = f => JSON.stringify(f) === JSON.stringify(catF);
+    const btn = (label, f, sub) => el('button', { type: 'button', className: 'nav-btn bio-side' + (on(f) ? ' on' : ''), onclick: () => apply(f) }, label, el('small', { textContent: String(count(f)) }));
+    nav.append(el('h4', { textContent: 'Template styles' }), ...STYLE_CATS.map(([n, f]) => btn(n, f)), el('h4', { textContent: 'Photo' }), btn('With photo', { P: '0' }), btn('No photo', { P: '1' }));
+    GANESHA.CATS.forEach(c => { nav.append(el('h4', { textContent: 'Ganesha: ' + c })); GANESHA.PICS.filter(p => p.cat === c).forEach(p => nav.append(btn(p.name, { G: p.id }))); });
+  };
+  function filtered() { const out = []; for (let i = 0; i < COUNT; i++) { const t = tplOf(i); if ((flt.L === '' || t.L === +flt.L) && (flt.T === '' || t.T === +flt.T) && (flt.D === '' || String(flt.D).split(',').includes(String(t.D))) && (!flt.P || (flt.P === '0') === t.layout.photo) && (!flt.G || (ganMode({ gan: 'auto' }, t) !== 'none' && GANESHA.pickFor({ ganPic: 'auto' }, t) === flt.G))) out.push(i); } return out; }
   async function renderGrid() {
     const grid = galleryEl.querySelector('#bio-grid'), pager = galleryEl.querySelector('#bio-pager'), list = filtered(), pages = Math.max(1, Math.ceil(list.length / PER)); page = Math.min(page, pages - 1); grid.innerHTML = ''; pager.innerHTML = '';
     const data = state.touched ? state : sample(); if (!data.photo) data.photoShown = '';

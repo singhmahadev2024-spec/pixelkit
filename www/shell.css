@@ -88,3 +88,10 @@ html[data-form=tablet] main{max-width:1000px;margin:0 auto}
 .bio-cat{border:1px solid var(--line,#d8cfc0);background:transparent;color:inherit;border-radius:12px;padding:8px 14px;font:inherit;cursor:pointer;min-height:40px}
 .bio-cat.on{background:var(--green,#1c7c2a);color:#fff;border-color:transparent}
 .bio-cat small{display:block;opacity:.75;font-size:.72rem}
+
+.nav-btn.bio-side{display:flex;justify-content:space-between;align-items:center;gap:8px}.nav-btn.bio-side small{opacity:.65;font-size:11px}
+
+/* native Android app: the Kotlin shell supplies the top bar and drawer, so the web header is hidden */
+html[data-native] header{display:none}
+@media (max-width:760px){html[data-native] aside{top:0}}
+html[data-native] .toast{bottom:calc(24px + env(safe-area-inset-bottom))}

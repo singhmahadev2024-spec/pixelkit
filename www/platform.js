@@ -7,7 +7,8 @@
   'use strict';
   const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { } return null; };
   const D = window.pkDesktop, C = window.Capacitor, native = !!(C && C.isNativePlatform && C.isNativePlatform());
-  const kind = D ? 'desktop' : native ? 'android' : 'web';
+  const NAT = window.PKNative || null, kind = D ? 'desktop' : (native || NAT) ? 'android' : 'web';
+  if (NAT) document.documentElement.dataset.native = '1';
   const plug = n => (C && C.Plugins && C.Plugins[n]) || null;
   const isTablet = () => Math.min(screen.width, screen.height) >= 600 && matchMedia('(pointer:coarse)').matches;
   const DEFAULT = { saveMode: kind === 'android' ? 'folder' : kind === 'desktop' ? 'ask' : 'ask' };   // ask | folder | downloads
@@ -32,6 +33,16 @@
   const Android = {
     label: () => st.saveMode === 'folder' ? 'Documents/Sutrapix' : 'Choose each time (share sheet)',
     async save(blob, name) {
+      if (NAT) {   // native Sutrapix app: write through the Kotlin bridge (MediaStore Downloads, or the share sheet)
+        try {
+          const share = st.saveMode !== 'folder', mime = blob.type || 'application/octet-stream', bytes = await u8(blob);
+          NAT.begin(name, mime, share);
+          for (let i = 0; i < bytes.length; i += 393216) { let t = ''; const part = bytes.subarray(i, i + 393216); for (let j = 0; j < part.length; j += 8192) t += String.fromCharCode.apply(null, part.subarray(j, j + 8192)); NAT.chunk(btoa(t)); }
+          const r = JSON.parse(NAT.finish());
+          if (!r.ok) return r.canceled ? { ok: false, canceled: true } : { ok: false, error: r.error || 'Could not save' };
+          return { ok: true, where: r.where, path: r.uri };
+        } catch (e) { try { NAT.abort(); } catch { } return { ok: false, error: String((e && e.message) || e) }; }
+      }
       const F = plug('Filesystem'), Sh = plug('Share'); if (!F) return Web.save(blob, name);
       if (st.saveMode === 'folder') {
         try { try { await F.requestPermissions(); } catch { } let nm = name; try { await F.stat({ path: 'Sutrapix/' + nm, directory: 'DOCUMENTS' }); nm = unique(name); } catch { } const w = await F.writeFile({ path: 'Sutrapix/' + nm, data: await b64(blob), directory: 'DOCUMENTS', recursive: true }); return { ok: true, path: 'Documents/Sutrapix/' + nm, where: 'Documents/Sutrapix/' + name, uri: w.uri }; }
@@ -65,6 +76,7 @@
   const backStack = [];
   const Back = { push(fn) { backStack.push(fn); return () => { const i = backStack.indexOf(fn); if (i >= 0) backStack.splice(i, 1); }; }, async handle() { for (let i = backStack.length - 1; i >= 0; i--) { if (await backStack[i]() !== false) return true; } return false; } };
   let fallbackBack = null;
+  window.PKBackNative = async () => { let ok = false; try { ok = await Back.handle(); if (!ok && fallbackBack) ok = await fallbackBack(); } catch { } try { NAT.backResult(!!ok); } catch { } };
   if (kind === 'android' && plug('App')) plug('App').addListener('backButton', async () => { if (!(await Back.handle())) { if (fallbackBack && (await fallbackBack())) return; plug('App').exitApp(); } });
   const buzz = () => { const H = plug('Haptics'); if (H && H.impact) H.impact({ style: 'LIGHT' }).catch(() => { }); };
 
@@ -87,7 +99,7 @@
     async boot() {
       document.documentElement.dataset.platform = kind; document.documentElement.dataset.form = kind === 'android' ? (isTablet() ? 'tablet' : 'phone') : kind === 'desktop' ? 'desktop' : 'web';
       if (D && D.getSettings) { try { const s = await D.getSettings(); if (s && s.saveMode) { st = { ...st, saveMode: s.saveMode, saveDir: s.saveDir || st.saveDir }; } } catch { } }
-      if (kind === 'android') {
+      if (kind === 'android' && !NAT) {
         const dark = matchMedia('(prefers-color-scheme: dark)').matches, SB = plug('StatusBar');
         if (SB) { try { await SB.setStyle({ style: dark ? 'DARK' : 'LIGHT' }); await SB.setBackgroundColor({ color: dark ? '#0A160E' : '#FCF7EC' }); } catch { } }
         const SS = plug('SplashScreen'); if (SS) SS.hide().catch(() => { });

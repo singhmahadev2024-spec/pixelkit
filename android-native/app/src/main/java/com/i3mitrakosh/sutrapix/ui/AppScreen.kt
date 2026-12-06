@@ -1,0 +1,197 @@
+package com.i3mitrakosh.sutrapix.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.runtime.collectAsState
+import android.view.ViewGroup
+import com.i3mitrakosh.sutrapix.BuildConfig
+import com.i3mitrakosh.sutrapix.core.AppModule
+import com.i3mitrakosh.sutrapix.core.Modules
+import com.i3mitrakosh.sutrapix.web.Engine
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppScreen(vm: MainViewModel, engine: Engine, onRetry: () -> Unit) {
+    val state by vm.state.collectAsState()
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+
+    // Tell the engine which module to show whenever it becomes ready or the user picks another one.
+    LaunchedEffect(state.module.id, state.ready) { if (state.ready) engine.go(state.module.id) }
+
+    BackHandler {
+        if (drawer.isOpen) scope.launch { drawer.close() } else engine.back()
+    }
+
+    ModalNavigationDrawer(
+        drawerState = drawer,
+        gesturesEnabled = drawer.isOpen || true,
+        drawerContent = {
+            ModalDrawerSheet {
+                DrawerHeader()
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    Modules.all.forEach { m ->
+                        NavigationDrawerItem(
+                            icon = { Badge(m) },
+                            label = {
+                                Column {
+                                    Text(m.title, fontWeight = FontWeight.SemiBold)
+                                    Text(m.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            },
+                            selected = m.id == state.module.id,
+                            onClick = { vm.select(m); scope.launch { drawer.close() } },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                        )
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp, horizontal = 16.dp))
+                    DrawerAction("Settings", Icons.Default.Settings) { scope.launch { drawer.close() }; engine.openSettings() }
+                    DrawerAction("Check for updates", Icons.Default.Refresh) { scope.launch { drawer.close() }; engine.checkUpdates() }
+                    DrawerAction("About Sutrapix", Icons.Default.Info) { scope.launch { drawer.close() }; vm.showAbout(true) }
+                }
+            }
+        },
+    ) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(state.module.title, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            Text(state.module.blurb, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Default.Menu, contentDescription = "Open menu") }
+                    },
+                    actions = {
+                        IconButton(onClick = { engine.toggleTools() }) { Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Tools and categories") }
+                        IconButton(onClick = { engine.openSettings() }) { Icon(Icons.Default.Settings, contentDescription = "Settings") }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                )
+            },
+        ) { padding ->
+            Box(Modifier.padding(padding).fillMaxSize().imePadding()) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        engine.webView.also { v -> (v.parent as? ViewGroup)?.removeView(v) }
+                    },
+                )
+                if (!state.ready && state.error == null) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
+                state.error?.let { ErrorPanel(it, onRetry = { vm.onRetry(); onRetry() }) }
+            }
+        }
+    }
+
+    if (state.showAbout) AboutDialog(onDismiss = { vm.showAbout(false) })
+}
+
+@Composable
+private fun DrawerHeader() {
+    Column(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 20.dp, vertical = 24.dp),
+    ) {
+        Text("Sutrapix", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        Spacer(Modifier.height(4.dp))
+        Text("Image and PDF toolkit that works offline", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+    }
+    Spacer(Modifier.height(8.dp))
+}
+
+@Composable
+private fun Badge(m: AppModule) {
+    Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+        Text(m.badge, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+    }
+}
+
+@Composable
+private fun DrawerAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    NavigationDrawerItem(
+        icon = { Icon(icon, contentDescription = null) },
+        label = { Text(label) },
+        selected = false,
+        onClick = onClick,
+        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+    )
+}
+
+@Composable
+private fun ErrorPanel(message: String, onRetry: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
+        Column(Modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Sutrapix could not start", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = onRetry) { Text("Try again") }
+        }
+    }
+}
+
+@Composable
+private fun AboutDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        title = { Text("Sutrapix " + BuildConfig.VERSION_NAME) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Every tool runs on your phone. Your files are not uploaded.")
+                Text("Designed and developed by I3 Mitrakosh Infotech Private Limited")
+            }
+        },
+    )
+}

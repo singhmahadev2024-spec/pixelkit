@@ -366,6 +366,7 @@ function buildSidebar() {
   const nav = $('#nav'); nav.textContent = '';
   const q = ($('#search').value || '').trim().toLowerCase();
   nav.append(el('button', { className: 'nav-btn' + (!S.tool ? ' on' : ''), id: 'nav-all', textContent: 'All ' + ({ img: 'image', pdf: 'PDF', more: 'quick', suite: 'PDF suite', studio: 'Studio', bgs: 'background', bio: 'biodata' }[S.section]) + ' tools', onclick: showCatalog }));
+  if (S.section === 'bio' && window.bioSidebar && window.GANESHA) { nav.textContent = ''; window.bioSidebar(nav, () => { buildSidebar(); $('#sidebar').classList.remove('open'); }); return; }
   const list = TOOLS.filter(t => (t.section === S.section || (t.section === 'both' && (S.section === 'img' || S.section === 'pdf'))) && (!q || (t.name + ' ' + t.desc).toLowerCase().includes(q)));
   const ORDER = ['Resize to a size', 'Compress to a file size', 'Passport & ID photos', 'Exam photos & signatures', 'Signature makers', 'Effects', 'Retouch & blur', 'DPI & quality', 'Combine & layout', 'Compress & Resize', 'Size', 'Merge & Split', 'Organize', 'Photo', 'Edit', 'Edit, Sign & Fill', 'Stamp & Number', 'Convert from PDF', 'Convert to PDF', 'Convert', 'Shipping labels', ...(typeof SUITE_ORDER !== 'undefined' ? SUITE_ORDER : [])];
   [...new Set(list.map(t => t.group))].sort((a, b) => S.section === 'suite' ? SUITE_ORDER.indexOf(a) - SUITE_ORDER.indexOf(b) : S.section === 'studio' ? STUDIO_ORDER.indexOf(a) - STUDIO_ORDER.indexOf(b) : S.section === 'bgs' ? BGS_ORDER.indexOf(a) - BGS_ORDER.indexOf(b) : ORDER.indexOf(a) - ORDER.indexOf(b)).forEach(g => {
@@ -624,6 +625,8 @@ addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.tab').forEach(b => b.onclick = () => setSection(b.dataset.sec));
   $('#search').oninput = () => { buildSidebar(); if (!$('#catalog').hidden) renderCatalog(); };
   $('#back').onclick = showCatalog;
+  window.pkGo = sec => { const ok = ['img', 'pdf', 'more', 'suite', 'studio', 'bgs', 'bio'].includes(sec); if (ok) setSection(sec); return ok; };
+  window.pkSide = () => $('#sidebar').classList.toggle('open');
   idle(() => loadLibs('pdflib', 'pdfjs', 'jszip').then(() => idle(() => loadLibs('xlsx', 'mammoth', 'tesseract'))).catch(() => { }));
   buildSidebar(); showCatalog();
   let dip; addEventListener('beforeinstallprompt', e => { e.preventDefault(); dip = e; $('#install').hidden = false; });
@@ -636,7 +639,7 @@ addEventListener('DOMContentLoaded', () => {
 $('#run').onclick = run;
 $('#zip').onclick = downloadZip;
 $('#clear').onclick = () => { S.files = []; renderFiles(); updateRunState(); S.results = []; renderResults(); if (S.tool?.preview) drawCrop(); };
-$('#menu').onclick = () => $('#sidebar').classList.toggle('open');
+$('#menu').onclick = () => { const s = $('#sidebar'); s.classList.toggle('open'); if (s.classList.contains('open')) s.scrollTop = 0; };
 const picker = $('#picker');
 picker.onchange = () => { addFiles(picker.files); picker.value = ''; };
 $('#drop').addEventListener('click', e => { if (e.target.closest('.chip, #paste')) return; picker.click(); });
@@ -648,4 +651,4 @@ $('#paste').onclick = async () => {
 $('#drop').addEventListener('drop', e => addFiles(e.dataTransfer.files));
 window.addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) addFiles(fs); });
 window.addEventListener('resize', () => S.tool?.preview && drawCrop());
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });
+if (!window.PKNative && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });

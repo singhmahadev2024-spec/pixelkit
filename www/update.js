@@ -40,8 +40,15 @@
 
   /* the new APK is downloaded and installed from inside the app (native ApkUpdater plugin); a browser is only the fallback */
   async function androidInstall(url) {
+    const N = window.PKNative;
+    if (N) {   // native app: Kotlin downloads the APK and opens Android's installer
+      if (offline(true)) return;
+      window.PKUpdateProgress = (d, t) => say(t > 0 ? 'Downloading the update… ' + Math.round(100 * d / t) + '%' : 'Downloading the update…');
+      window.PKUpdateState = m => say(m);
+      say('Downloading the update…'); N.installUpdate(url); return;
+    }
     const AU = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.ApkUpdater;
-    if (!AU) { window.open(url, '_system'); return; }
+    if (!AU) { (window.PKNative ? window.PKNative.openUrl(url) : window.open(url, '_system')); return; }
     if (offline(true)) return;
     try {
       if (!(await AU.canInstall()).allowed) { say('Allow Sutrapix to install updates in the next screen, come back and tap Update now again.'); await AU.openSettings(); return; }
@@ -65,7 +72,7 @@
       if (!newer(ver, cur)) { if (manual) say('You are using the latest version (' + cur + ').'); return 'latest'; }
       if (!manual && LS('pk-skip-ver') === ver) return 'skipped';
       const apk = (j.assets || []).find(a => /\.apk$/i.test(a.name)), url = apk ? apk.browser_download_url : j.html_url;
-      banner('Sutrapix ' + ver + ' is available (you have ' + cur + ').', [{ label: apk ? 'Update now' : 'Open release', primary: true, run: () => apk ? androidInstall(url) : window.open(url, '_system') }, { label: 'Skip', run: () => LS('pk-skip-ver', ver) }, { label: 'Later' }]);
+      banner('Sutrapix ' + ver + ' is available (you have ' + cur + ').', [{ label: apk ? 'Update now' : 'Open release', primary: true, run: () => apk ? androidInstall(url) : (window.PKNative ? window.PKNative.openUrl(url) : window.open(url, '_system')) }, { label: 'Skip', run: () => LS('pk-skip-ver', ver) }, { label: 'Later' }]);
       return 'available';
     } catch { if (manual) say('Could not check for updates. Check your internet connection.'); return 'error'; }
   }
