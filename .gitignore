@@ -6,3 +6,6 @@ server/data/
 *.db-*
 .env
 .DS_Store
+android-native/app/src/main/assets/
+android-native/.gradle/
+android-native/**/build/

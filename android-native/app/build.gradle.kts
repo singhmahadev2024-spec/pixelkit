@@ -53,17 +53,16 @@ android {
 
     sourceSets.getByName("main") {
         res.srcDir("../../android-res")                                   // launcher icons and brand colours
-        assets.srcDir(layout.buildDirectory.dir("generated/web"))          // the bundled Sutrapix engine (../www)
     }
 }
 
 // Copy the web engine into the APK. It is the same code the website and desktop app run, so every tool behaves identically.
 val syncWeb = tasks.register<Copy>("syncWeb") {
     from(file("../../www")) { exclude("**/*.map") }
-    into(layout.buildDirectory.dir("generated/web/www"))
+    into(file("src/main/assets/www"))
+    doFirst { delete(file("src/main/assets/www")) }
 }
-tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach { dependsOn(syncWeb) }
-tasks.matching { it.name.startsWith("lintVital") || it.name.startsWith("generate") && it.name.endsWith("LintReportModel") }.configureEach { dependsOn(syncWeb) }
+tasks.named("preBuild") { dependsOn(syncWeb) }
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))
