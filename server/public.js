@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path'), express = require('express'), 
 const cfg = require('./config'), D = require('./db'), S = require('./security'), parseUa = require('./ua');
 const router = express.Router();
 const UP = path.join(cfg.dataDir, 'uploads');
-const TYPES = new Set(['visit', 'tool_open', 'tool_run', 'error', 'download', 'share', 'consent', 'install']);
+const TYPES = new Set(['visit', 'tool_open', 'tool_run', 'error', 'download', 'share', 'consent', 'install', 'session_start', 'session_end', 'view', 'click', 'change', 'save', 'search', 'biodata', 'idle']);
 const PLATFORMS = new Set(['web', 'desktop', 'android', 'ios', 'pwa']);
 const str = (v, n) => (v == null ? null : String(v).replace(/[\u0000-\u001f]/g, ' ').slice(0, n));
 const tsOf = (v, now) => { const t = Number(v); return Number.isFinite(t) ? Math.min(now, Math.max(now - 7 * 864e5, Math.round(t))) : now; };   // client clock, clamped to the last 7 days
@@ -22,6 +22,17 @@ router.use('/api', (req, res, next) => {
 });
 const trackLimit = S.limiter(120, 60e3), uploadLimit = S.limiter(60, 3600e3), trackGlobal = S.limiter(3000, 60e3);
 
+/* one row per visit: when it started, when it ended, how long the person was really active, and what they did */
+const touchSession = (sid, vid, platform, ver, ts, e, ua, country) => {
+  const isEnd = e.type === 'session_end', isStart = e.type === 'session_start';
+  D.run(`INSERT INTO sessions(sid,vid,platform,ver,started,last,events,runs,errors,entry,browser,os,device,country,screen,lang,referrer) VALUES(?,?,?,?,?,?,1,?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(sid) DO UPDATE SET last=MAX(last,excluded.last), started=MIN(started,excluded.started), events=events+1, runs=runs+excluded.runs, errors=errors+excluded.errors,
+      screen=COALESCE(sessions.screen,excluded.screen), lang=COALESCE(sessions.lang,excluded.lang), referrer=COALESCE(sessions.referrer,excluded.referrer), entry=COALESCE(sessions.entry,excluded.entry)`,
+    sid, vid, platform, ver, ts, ts, e.type === 'tool_run' ? 1 : 0, e.type === 'error' ? 1 : 0, isStart ? str(e.path, 80) : null, ua.browser, ua.os, ua.device, country,
+    isStart ? str(e.screen, 20) : null, isStart ? str(e.lang, 12) : null, isStart ? str(e.referrer, 60) : null);
+  if (isEnd) D.run('UPDATE sessions SET ended=?, active_ms=?, total_ms=? WHERE sid=?', ts, int(e.active) || 0, int(e.ms) || 0, sid);
+};
+
 router.get('/api/health', (req, res) => res.json({ ok: true, time: Date.now() }));
 router.get('/api/config', (req, res) => res.json({ site: cfg.siteName, noticeVersion: D.getSetting('notice_version', 1), retentionDays: cfg.eventRetentionDays, trackingEnabled: D.getSetting('tracking_enabled', true) }));
 
@@ -35,13 +46,38 @@ router.post('/api/track', express.json({ limit: '64kb', type: ['application/json
   let stored = 0;
   D.tx(() => list.forEach(e => {
     if (!e || !TYPES.has(e.type)) return;
-    const ts = tsOf(e.ts, now), msg = e.type === 'error' ? clean(e.msg) : null, tool = str(e.tool, 60);
-    D.run('INSERT INTO events(ts,day,vid,sid,platform,type,tool,section,ok,ms,files,bytes,msg,fp,path,browser,os,device,ver,country,ip_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      ts, S.dayStr(ts), vid, sid, platform, e.type, tool, str(e.section, 12), e.ok == null ? null : (e.ok ? 1 : 0), int(e.ms), int(e.files), int(e.bytes), msg,
-      e.type === 'error' ? fingerprint(e.type, tool, msg) : null, str(e.path, 80), ua.browser, ua.os, ua.device, ver, country, iph);
+    const esid = str(e.sid, 40) || sid, ts = tsOf(e.ts, now), msg = e.type === 'error' ? clean(e.msg) : null, tool = str(e.tool, 60);
+    D.run('INSERT INTO events(ts,day,vid,sid,platform,type,tool,section,ok,ms,files,bytes,msg,fp,path,browser,os,device,ver,country,ip_hash,detail) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      ts, S.dayStr(ts), vid, esid, platform, e.type, tool, str(e.section, 12), e.ok == null ? null : (e.ok ? 1 : 0), int(e.ms), int(e.files), int(e.bytes), msg,
+      e.type === 'error' ? fingerprint(e.type, tool, msg) : null, str(e.path, 80), ua.browser, ua.os, ua.device, ver, country, iph, e.detail == null ? null : clean(e.detail)?.slice(0, 200));
+    if (esid) touchSession(esid, vid, platform, ver, ts, e, ua, country);
     stored++;
   }));
   res.json({ ok: true, stored });
+});
+
+/* ---------- biodata backup: only after the person agreed in the app; their random visitor id is the key ---------- */
+const bioLimit = S.limiter(60, 3600e3), VID = /^[a-f0-9]{24}$/;
+router.post('/api/biodata', express.json({ limit: '3mb', type: ['application/json', 'text/plain'] }), (req, res) => {
+  if (!bioLimit(ipOf(req))) return res.status(429).json({ ok: false });
+  const b = req.body || {};
+  if (!VID.test(String(b.vid || '')) || b.consent !== true || !b.data || typeof b.data !== 'object') return res.status(400).json({ ok: false, error: 'Consent and data are required.' });
+  const json = JSON.stringify(b.data); if (json.length > 2.8e6) return res.status(413).json({ ok: false, error: 'Too large' });
+  const now = Date.now(), nm = str(b.data.name || (b.data.f && b.data.f.name) || b.name, 80), platform = PLATFORMS.has(b.platform) ? b.platform : 'web';
+  D.run(`INSERT INTO biodata(vid,name,tpl,data,bytes,created,updated,platform,ver,consent_ts) VALUES(?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(vid) DO UPDATE SET name=excluded.name, tpl=excluded.tpl, data=excluded.data, bytes=excluded.bytes, updated=excluded.updated, saves=saves+1, platform=excluded.platform, ver=excluded.ver`,
+    b.vid, nm, int(b.tpl), json, json.length, now, now, platform, str(b.ver, 20), now);
+  res.json({ ok: true, updated: now });
+});
+router.get('/api/biodata/:vid', (req, res) => {
+  if (!bioLimit(ipOf(req)) || !VID.test(req.params.vid)) return res.status(400).json({ ok: false });
+  const r = D.get('SELECT data,tpl,updated FROM biodata WHERE vid=?', req.params.vid);
+  res.set('Cache-Control', 'no-store'); if (!r) return res.json({ ok: true, found: false });
+  res.json({ ok: true, found: true, tpl: r.tpl, updated: r.updated, data: JSON.parse(r.data) });
+});
+router.delete('/api/biodata/:vid', (req, res) => {
+  if (!VID.test(req.params.vid)) return res.status(400).json({ ok: false });
+  const r = D.run('DELETE FROM biodata WHERE vid=?', req.params.vid); res.json({ ok: true, removed: r.changes });
 });
 
 /* ---------- admin-only file sharing (mounted behind the admin login in admin.js; users never see or use it) ---------- */

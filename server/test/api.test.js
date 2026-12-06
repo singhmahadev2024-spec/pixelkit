@@ -84,3 +84,22 @@ test('client timestamps are kept; beacon text/plain accepted; blank purge reject
   assert.equal((await j('/admin/api/me')).r.status, 200);
   const long = 'x'.repeat(20); assert.equal((await fetch(base + '/api/webhooks/razorpay', { method: 'POST', headers: { 'content-type': 'application/json', 'x-razorpay-signature': '\u00e9' + long }, body: '{}' })).status, 401);
 });
+
+test('sessions, per-event session ids and biodata backup flow into the admin panel', async () => {
+  const vid = 'a1b2c3d4e5f60718293a4b5c', t = Date.now();
+  const ev = [{ type: 'session_start', sid: 'sess-A', ts: t, path: '/', screen: '390x844', lang: 'en-IN' }, { type: 'click', sid: 'sess-A', ts: t + 1000, detail: 'Biodata Maker' }, { type: 'tool_run', sid: 'sess-A', ts: t + 2000, tool: 'x', ok: 1 },
+    { type: 'session_end', sid: 'sess-A', ts: t + 9000, ms: 9000, active: 6000 }, { type: 'session_start', sid: 'sess-B', ts: t + 20000, path: '/' }];
+  assert.equal((await j('/api/track', { method: 'POST', body: JSON.stringify({ vid, sid: 'sess-A', platform: 'web', events: ev }) })).b.stored, 5);
+  const s = (await j('/admin/api/sessions?days=7')).b; const a = s.rows.find(r => r.sid === 'sess-A'), b = s.rows.find(r => r.sid === 'sess-B');
+  assert.equal(a.events, 4); assert.equal(a.runs, 1); assert.equal(a.active_ms, 6000); assert.ok(a.ended); assert.ok(!b.ended);
+  assert.equal((await j('/admin/api/sessions/sess-A')).b.events.length, 4);
+  // biodata needs consent and a proper id
+  assert.equal((await j('/api/biodata', { method: 'POST', body: JSON.stringify({ vid, data: { name: 'Asha' } }) })).r.status, 400);
+  assert.equal((await j('/api/biodata', { method: 'POST', body: JSON.stringify({ vid, consent: true, tpl: 4, data: { name: 'Asha Verma', photo: 'x'.repeat(2000), sections: [] } }) })).r.status, 200);
+  assert.equal((await j('/api/biodata/' + vid)).b.data.name, 'Asha Verma');
+  const l = (await j('/admin/api/biodata')).b; assert.equal(l.rows[0].name, 'Asha Verma'); assert.equal(l.totals.n, 1);
+  const d = (await j('/admin/api/biodata/' + vid)).b; assert.match(d.data.photo, /^\[photo/);
+  assert.equal((await j('/admin/api/users')).b.rows.find(u => u.vid === vid).has_bio, 1);
+  assert.equal((await j('/api/biodata/' + vid, { method: 'DELETE' })).b.removed, 1);
+  assert.equal((await j('/api/biodata/' + vid)).b.found, false);
+});

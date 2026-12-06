@@ -110,3 +110,6 @@ The Lord Ganesha pictures in `www/img/ganesha` were supplied by the app owner. C
 
 ## Android (native app)
 `android-native/` is a Kotlin / Jetpack Compose (Material 3, MVVM, single activity) app. It has a native top bar and navigation drawer for every module, a native file picker, save-to-Downloads and share bridge, and an in-app updater. The tools themselves are the bundled `www/` engine, so Android behaves exactly like the website and desktop app. Build: `cd android-native && gradle assembleRelease` (Android SDK required).
+
+## Tracking and admin data
+Every visit is a session (start, end, active time) with its actions: views, taps on controls, setting changes, tool runs, errors. Admin > Sessions, Users and Live activity show them with a per-session timeline. Typed text and file contents are never recorded. Biodata is saved to the database only after the person agrees in the app (Cloud backup), then automatically; Admin > Saved biodata lists, views, downloads and deletes it (every view is audit-logged). The person can restore it with their backup code or delete their copy.

@@ -123,7 +123,7 @@ router.post('/admin/api/uploads/clear-history', (req, res) => { const r = D.run(
 router.post('/admin/api/data/purge', (req, res) => {
   const { what, olderThanDays, all } = req.body || {}, n = Number(olderThanDays), d = Math.floor(n), cut = Date.now() - d * 864e5;
   if (all !== true && !(Number.isInteger(n) && n >= 1 && n <= 3650)) return res.status(400).json({ error: 'Enter a number of days (1 or more), or choose Delete all.' });
-  if (what === 'events') { const r = all === true ? D.run('DELETE FROM events') : D.run('DELETE FROM events WHERE ts<?', cut); D.run('DELETE FROM error_status WHERE fp NOT IN (SELECT fp FROM events WHERE fp IS NOT NULL)'); audit(req, 'events_purged', `older than ${d} days: ${r.changes}`); return res.json({ ok: true, removed: r.changes }); }
+  if (what === 'events') { if (all === true) D.run('DELETE FROM sessions'); else D.run('DELETE FROM sessions WHERE last<?', cut); const r = all === true ? D.run('DELETE FROM events') : D.run('DELETE FROM events WHERE ts<?', cut); D.run('DELETE FROM error_status WHERE fp NOT IN (SELECT fp FROM events WHERE fp IS NOT NULL)'); audit(req, 'events_purged', `older than ${d} days: ${r.changes}`); return res.json({ ok: true, removed: r.changes }); }
   if (what === 'audit') { const r = all === true ? D.run('DELETE FROM audit') : D.run('DELETE FROM audit WHERE ts<?', cut); return res.json({ ok: true, removed: r.changes }); }
   res.status(400).json({ error: 'Unknown data set' });
 });
@@ -143,8 +143,49 @@ router.get('/admin/api/visitors', (req, res) => {
 });
 router.get('/admin/api/events', (req, res) => {
   const type = req.query.type && /^[a-z_]+$/.test(req.query.type) ? req.query.type : null, lim = Math.max(1, Math.min(200, parseInt(req.query.limit, 10) || 60));
-  res.json({ rows: D.all(`SELECT id,ts,type,tool,platform,ok,ms,files,bytes,msg,browser,os,device,ver,country FROM events ${type ? 'WHERE type=?' : ''} ORDER BY id DESC LIMIT ${lim}`, ...(type ? [type] : [])) });
+  res.json({ rows: D.all(`SELECT id,ts,type,tool,detail,platform,ok,ms,files,bytes,msg,browser,os,device,ver,country FROM events ${type ? 'WHERE type=?' : ''} ORDER BY id DESC LIMIT ${lim}`, ...(type ? [type] : [])) });
 });
+
+/* ---------- sessions, users and saved biodata ---------- */
+router.get('/admin/api/sessions', (req, res) => {
+  const f = Date.parse(fromDay(days(req)) + 'T00:00:00+05:30'), lim = Math.max(1, Math.min(300, parseInt(req.query.limit, 10) || 100));
+  const rows = D.all(`SELECT sid,vid,platform,ver,started,last,ended,events,runs,errors,active_ms,total_ms,entry,browser,os,device,country,screen,lang,referrer FROM sessions WHERE last>=? ORDER BY last DESC LIMIT ${lim}`, f);
+  const t = D.get('SELECT COUNT(*) n, COUNT(DISTINCT vid) users, COALESCE(AVG(NULLIF(active_ms,0)),0) avg_active, COALESCE(AVG(NULLIF(total_ms,0)),0) avg_total, COALESCE(AVG(events),0) avg_events, SUM(ended IS NULL AND last<?) abandoned FROM sessions WHERE last>=?', Date.now() - 30 * 60e3, f);
+  res.json({ rows, totals: t, now: Date.now() });
+});
+router.get('/admin/api/sessions/:sid', (req, res) => {
+  const sid = String(req.params.sid).slice(0, 40), s = D.get('SELECT * FROM sessions WHERE sid=?', sid);
+  if (!s) return res.status(404).json({ error: 'Not found' });
+  res.json({ session: s, events: D.all('SELECT ts,type,tool,section,ok,ms,files,bytes,msg,path,detail FROM events WHERE sid=? ORDER BY ts, id LIMIT 1000', sid) });
+});
+router.get('/admin/api/users', (req, res) => {
+  const f = Date.parse(fromDay(days(req)) + 'T00:00:00+05:30');
+  const rows = D.all(`SELECT s.vid, MIN(s.started) first_seen, MAX(s.last) last_seen, COUNT(*) sessions, SUM(s.events) events, SUM(s.runs) runs, SUM(s.errors) errors, COALESCE(SUM(s.active_ms),0) active_ms,
+    MAX(s.platform) platform, MAX(s.os) os, MAX(s.browser) browser, MAX(s.country) country, MAX(s.ver) ver, (SELECT name FROM biodata b WHERE b.vid=s.vid) bio_name, (SELECT COUNT(*) FROM biodata b WHERE b.vid=s.vid) has_bio
+    FROM sessions s WHERE s.vid IS NOT NULL GROUP BY s.vid HAVING last_seen>=? ORDER BY last_seen DESC LIMIT 300`, f);
+  res.json({ rows });
+});
+router.get('/admin/api/users/:vid', (req, res) => {
+  const vid = String(req.params.vid).slice(0, 40);
+  res.json({ sessions: D.all('SELECT * FROM sessions WHERE vid=? ORDER BY started DESC LIMIT 100', vid),
+    tools: D.all("SELECT tool, COUNT(*) runs, SUM(ok=0) fails FROM events WHERE vid=? AND type='tool_run' AND tool IS NOT NULL GROUP BY tool ORDER BY runs DESC LIMIT 30", vid),
+    events: D.all('SELECT ts,type,tool,section,ok,ms,msg,detail FROM events WHERE vid=? ORDER BY id DESC LIMIT 200', vid) });
+});
+router.get('/admin/api/biodata', (req, res) => {
+  const rows = D.all('SELECT vid,name,tpl,bytes,created,updated,saves,platform,ver FROM biodata ORDER BY updated DESC LIMIT 500');
+  res.json({ rows, totals: D.get('SELECT COUNT(*) n, COALESCE(SUM(bytes),0) bytes, COALESCE(SUM(saves),0) saves FROM biodata') });
+});
+router.get('/admin/api/biodata/:vid', (req, res) => {
+  const r = D.get('SELECT * FROM biodata WHERE vid=?', String(req.params.vid).slice(0, 40)); if (!r) return res.status(404).json({ error: 'Not found' });
+  const data = JSON.parse(r.data); if (data.photo) data.photo = '[photo ' + Math.round(String(data.photo).length / 1024) + ' KB]'; if (data.photoShown) delete data.photoShown;
+  audit(req, 'biodata_viewed', r.vid); res.json({ ...r, data });
+});
+router.get('/admin/api/biodata/:vid/download', (req, res) => {
+  const r = D.get('SELECT * FROM biodata WHERE vid=?', String(req.params.vid).slice(0, 40)); if (!r) return res.status(404).end();
+  audit(req, 'biodata_downloaded', r.vid);
+  res.set({ 'Content-Type': 'application/json', 'Content-Disposition': `attachment; filename="biodata-${r.vid.slice(0, 8)}.json"` }); res.send(r.data);
+});
+router.delete('/admin/api/biodata/:vid', (req, res) => { const r = D.run('DELETE FROM biodata WHERE vid=?', String(req.params.vid).slice(0, 40)); audit(req, 'biodata_deleted', req.params.vid); res.json({ ok: !!r.changes }); });
 
 /* ---------- revenue ---------- */
 router.get('/admin/api/revenue', (req, res) => {
@@ -187,7 +228,7 @@ router.post('/admin/api/password', (req, res) => {
 });
 router.get('/admin/api/audit', (req, res) => res.json({ rows: D.all('SELECT ts,actor,action,detail FROM audit ORDER BY id DESC LIMIT 200') }));
 router.get('/admin/api/export/:name.csv', (req, res) => {
-  const map = { events: 'SELECT ts,type,tool,section,platform,ok,ms,files,bytes,msg,browser,os,device,ver,country FROM events ORDER BY id DESC LIMIT 50000', revenue: 'SELECT day,source,amount,currency,note FROM revenue ORDER BY ts DESC', uploads: 'SELECT name,mime,size,created,expires,platform,downloads,deleted,deleted_reason FROM uploads ORDER BY created DESC' };
+  const map = { sessions: 'SELECT started,last,ended,vid,platform,ver,events,runs,errors,active_ms,total_ms,entry,browser,os,device,country,screen,lang,referrer FROM sessions ORDER BY last DESC LIMIT 50000', biodata: 'SELECT vid,name,tpl,bytes,created,updated,saves,platform,ver FROM biodata ORDER BY updated DESC', events: 'SELECT ts,type,tool,section,platform,ok,ms,files,bytes,msg,detail,browser,os,device,ver,country FROM events ORDER BY id DESC LIMIT 50000', revenue: 'SELECT day,source,amount,currency,note FROM revenue ORDER BY ts DESC', uploads: 'SELECT name,mime,size,created,expires,platform,downloads,deleted,deleted_reason FROM uploads ORDER BY created DESC' };
   const sql = map[req.params.name]; if (!sql) return res.status(404).end();
   const rows = D.all(sql), cols = rows[0] ? Object.keys(rows[0]) : [];
   const esc = v => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };

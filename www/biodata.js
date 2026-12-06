@@ -197,12 +197,41 @@
   /* ---------- state ---------- */
   const KEY = 'sutrapix.biodata.v1'; let state;
   const load = () => { try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j && j.sections) return { ...defaults(), ...j }; } catch (e) { } return null; };
-  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...state, photoShown: '' })); } catch (e) { toast('Could not save in this browser (storage full or blocked). Use "Save data file" instead.'); } };
+  const persist = () => { cloudPush(); try { localStorage.setItem(KEY, JSON.stringify({ ...state, photoShown: '' })); } catch (e) { toast('Could not save in this browser (storage full or blocked). Use "Save data file" instead.'); } };
   state = load() || defaults();
   const download = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); };
   const downscale = async (file) => { const c = await loadCanvas(file), k = Math.min(1, 700 / Math.max(c.width, c.height)), s = k < 1 ? resample(c, Math.round(c.width * k), Math.round(c.height * k)) : c; return s.toDataURL('image/jpeg', .88); };
   const dataToCanvas = async url => { const im = await loadImg(url), c = mk(im.width, im.height); c.getContext('2d').drawImage(im, 0, 0); return c; };
   async function refreshPhoto() { if (!state.photo) { state.photoShown = ''; return; } if (!state.photoCfg.bgOn) { state.photoShown = ''; return; } const c = await dataToCanvas(state.photo), cut = await cutOut(c, { method: 'person', tol: 40, edge: -1, soft: 1.5, clean: true }), out = placeOnBackground(cut, { style: 'solid', bgc: state.photoCfg.bgc === 'custom' ? '#ffffff' : state.photoCfg.bgc, custom: state.photoCfg.bgc }); state.photoShown = out.toDataURL('image/jpeg', .9); }
+
+
+  /* ---------- optional cloud backup: asked once, then saved automatically; the admin sees it in the panel ---------- */
+  const CK = 'pk-cloud', cloudOn = () => localStorage.getItem(CK) === 'yes' && !!(window.PK && PK.api) && (!window.PKMode || PKMode.net());
+  let cloudT = 0;
+  const cloudSend = () => { if (!cloudOn() || !state.touched) return; fetch(PK.api + '/api/biodata', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ vid: PK.vid(), consent: true, platform: PK.platform, ver: (window.PK_CONFIG || {}).version, tpl: +(localStorage.getItem(KEY + '.tpl') || 0), name: state.name, data: { ...state, photoShown: '' } }) }).then(r => { if (r.ok) PK.event('biodata', { detail: 'cloud saved' }); }).catch(() => { }); };
+  const cloudPush = () => { if (!cloudOn()) return; clearTimeout(cloudT); cloudT = setTimeout(cloudSend, 4000); };
+  addEventListener('online', () => cloudPush()); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && cloudOn()) { clearTimeout(cloudT); cloudSend(); } });
+  async function cloudMenu(rebuild) {
+    if (!window.PK || !PK.api) { toast('Cloud backup needs the online version of Sutrapix.'); return; }
+    const { S, base, esc } = await PK.ui(), on = localStorage.getItem(CK) === 'yes';
+    const r = await S.fire({ ...base, title: 'Cloud backup', showCancelButton: true, showDenyButton: true, confirmButtonText: on ? 'Keep it on' : 'Turn on', denyButtonText: on ? 'Turn off and delete my copy' : 'Restore with a code', cancelButtonText: 'Close', reverseButtons: false,
+      html: `<div class="pk-left"><p>${on ? 'Your biodata is saved automatically to Sutrapix servers, so it is still here after you leave, clear this browser or change phone.' : 'Turn on to save your biodata automatically to Sutrapix servers, so it is still here after you leave, clear this browser or change phone.'}</p><p>Only your biodata details are sent. The Sutrapix team can see them to give support. You can turn this off and delete your copy at any time.</p><p>Your backup code: <b style="user-select:all">${esc(PK.vid())}</b><br><small>Keep it to restore on another device.</small></p></div>` });
+    if (r.isConfirmed && !on) { localStorage.setItem(CK, 'yes'); PK.event('consent', { detail: 'biodata cloud on' }); cloudSend(); toast('Cloud backup is on.'); }
+    else if (r.isDenied && on) { localStorage.setItem(CK, 'no'); clearTimeout(cloudT); try { await fetch(PK.api + '/api/biodata/' + PK.vid(), { method: 'DELETE' }); } catch (e) { } PK.event('consent', { detail: 'biodata cloud off' }); toast('Cloud backup is off and your copy was deleted.'); }
+    else if (r.isDenied && !on) {
+      const c = await S.fire({ ...base, title: 'Restore with a code', input: 'text', inputPlaceholder: 'Paste your backup code', showCancelButton: true, confirmButtonText: 'Restore' });
+      if (c.isConfirmed && /^[a-f0-9]{24}$/.test((c.value || '').trim())) {
+        try { const j = await (await fetch(PK.api + '/api/biodata/' + c.value.trim())).json(); if (!j.found) { toast('No backup found for that code.'); return; } state = { ...defaults(), ...j.data, touched: true }; persist(); rebuild && rebuild(); PK.event('biodata', { detail: 'restored' }); toast('Your biodata is back.'); } catch (e) { toast('Could not reach the server.'); }
+      }
+    }
+  }
+  /* first time someone starts typing: ask once; if their local copy was lost but a backup exists, offer it */
+  async function cloudAsk(rebuild) {
+    if (!window.PK || !PK.api || !PK.consent() || localStorage.getItem(CK)) return;
+    localStorage.setItem(CK, 'asked');
+    const { S, base } = await PK.ui(); const r = await S.fire({ ...base, title: 'Keep your biodata safe?', showCancelButton: true, confirmButtonText: 'Yes, back it up', cancelButtonText: 'Not now', reverseButtons: false, html: '<div class="pk-left"><p>We can save your biodata automatically, so it is still here after you leave or change phone. You can turn it off in Cloud backup and delete your copy at any time.</p></div>' });
+    if (r.isConfirmed) { localStorage.setItem(CK, 'yes'); PK.event('consent', { detail: 'biodata cloud on' }); cloudSend(); }
+  }
 
   /* ---------- gallery ---------- */
   let galleryEl, page = 0, flt = { L: '', T: '', D: '', P: '', G: '' }, catF = {};
@@ -240,10 +269,11 @@
 
   /* ---------- editor ---------- */
   function openEditor(i) {
+    window.PK && PK.event('biodata', { detail: 'editor open #' + (i + 1) });
     let tplIndex = i, busy = 0, timer = 0, canvasBox, closed = false; const status = el('span', { className: 'muted', style: 'margin-left:8px' });
     const tplName = el('b'), numIn = el('input', { type: 'number', min: 1, max: COUNT, value: tplIndex + 1, style: 'width:80px', 'aria-label': 'Template number', onchange: () => go(+numIn.value - 1) });
     const draw = async () => { const my = ++busy; try { const pages = await renderPages(state, tplOf(tplIndex), 1); if (my !== busy || closed) return; canvasBox.innerHTML = ''; pages.forEach((c, k) => { c.style.cssText = 'width:100%;height:auto;display:block;margin:0 auto 14px;box-shadow:0 2px 14px rgba(0,0,0,.25);background:#fff'; c.setAttribute('aria-label', 'Biodata preview page ' + (k + 1)); canvasBox.append(c); }); status.textContent = pages.length > 1 ? pages.length + ' pages' : ''; } catch (e) { status.textContent = 'Preview failed: ' + e.message; } };
-    const change = (touch = true) => { if (touch) state.touched = true; clearTimeout(timer); timer = setTimeout(() => { persist(); draw(); }, 90); };
+    const change = (touch = true) => { if (touch) { if (!state.touched) setTimeout(() => cloudAsk(() => { build(); draw(); }), 1500); state.touched = true; } clearTimeout(timer); timer = setTimeout(() => { persist(); draw(); }, 90); };
     const go = n => { tplIndex = Math.max(0, Math.min(COUNT - 1, n | 0)); numIn.value = tplIndex + 1; tplName.textContent = tplOf(tplIndex).name; try { localStorage.setItem(KEY + '.tpl', tplIndex); } catch (e) { } draw(); };
     const field = (label, ctl) => el('label', { className: 'bio-row' }, el('span', { textContent: label }), ctl);
     const inp = (obj, k, type = 'text', extra = {}) => el('input', { type, value: obj[k], ...extra, oninput: e => { obj[k] = type === 'range' || type === 'number' ? +e.target.value : e.target.value; change(); } });
@@ -295,13 +325,14 @@
       panel.append(el('div', { className: 'bio-row' }, el('button', { type: 'button', className: 'ghost', textContent: '+ Add a section', onclick: () => { state.sections.push({ id: 's' + Date.now(), title: 'New section', show: true, rows: [{ l: 'Detail', v: '' }] }); build(); change(); } })));
       tabify();
     }
-    const exportAs = async kind => { status.textContent = 'Preparing…'; try { const pages = await renderPages(state, tplOf(tplIndex), 2), base = (state.name || 'biodata').trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '_') || 'biodata';
+    const exportAs = async kind => { window.PK && PK.event('save', { detail: 'biodata ' + kind }); status.textContent = 'Preparing…'; try { const pages = await renderPages(state, tplOf(tplIndex), 2), base = (state.name || 'biodata').trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '_') || 'biodata';
         if (kind === 'pdf') { const jp = []; for (const c of pages) { const b = await blobOf(c, 'image/jpeg', .93); jp.push({ jpeg: new Uint8Array(await b.arrayBuffer()), w: c.width, h: c.height, pw: 595.28, ph: 841.89, x: 0, y: 0, dw: 595.28, dh: 841.89 }); } download(Lib.buildPdf(jp), base + '_biodata.pdf'); }
         else { const type = kind === 'png' ? 'image/png' : 'image/jpeg', ext = kind === 'png' ? 'png' : 'jpg', blobs = []; for (const c of pages) blobs.push(await blobOf(c, type, .95)); if (blobs.length === 1) download(blobs[0], `${base}_biodata.${ext}`); else download(await Lib.makeZip(blobs.map((b, k) => ({ name: `${base}_biodata_page${k + 1}.${ext}`, blob: b }))), base + '_biodata.zip'); }
         status.textContent = 'Saved'; } catch (e) { status.textContent = 'Could not save: ' + e.message; } };
     const actions = [
       el('button', { type: 'button', className: 'btn ghost', textContent: 'Save data file', title: 'Download your details as a file you can load again later', onclick: () => download(new Blob([JSON.stringify({ ...state, photoShown: '', tpl: tplIndex })], { type: 'application/json' }), 'biodata_data.json') }),
       el('label', { className: 'btn ghost', style: 'cursor:pointer' }, 'Load data file', el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async e => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); if (!j.sections) throw 0; state = { ...defaults(), ...j, touched: true }; if (j.tpl != null) go(j.tpl); await refreshPhoto(); persist(); build(); draw(); } catch (er) { toast('That is not a biodata data file'); } } })),
+      el('button', { type: 'button', className: 'btn ghost', textContent: 'Cloud backup', title: 'Save your biodata automatically so it is never lost', onclick: () => cloudMenu(() => { build(); draw(); }) }),
       el('button', { type: 'button', className: 'btn ghost', textContent: 'Start over', onclick: () => { if (confirm('Clear everything you typed?')) { state = defaults(); persist(); build(); draw(); } } }),
       el('button', { type: 'button', className: 'btn ghost', textContent: 'Save JPG', onclick: () => exportAs('jpg') }), el('button', { type: 'button', className: 'btn ghost', textContent: 'Save PNG', onclick: () => exportAs('png') }), el('button', { type: 'button', className: 'btn', textContent: 'Save PDF', onclick: () => exportAs('pdf') })];
     canvasBox = el('div', { className: 'bio-preview', 'aria-live': 'polite' });

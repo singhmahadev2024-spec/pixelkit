@@ -384,6 +384,7 @@ function setSection(sec) {
   buildSidebar();
   renderFiles();
   S.catFilter = ''; showCatalog();
+  window.PK && PK.view && PK.view('section:' + sec);
 }
 function selectTool(id) {
   S.tool = TOOLS.find(t => t.id === id);

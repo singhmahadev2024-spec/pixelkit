@@ -11,7 +11,7 @@
   const isHttp = /^https?:$/.test(location.protocol) && !native;
   const API = (CFG.api || (isHttp ? location.origin : '')).replace(/\/$/, '');
   const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
-  const vid = LS('pk-vid') || (LS('pk-vid', rid()), LS('pk-vid')), sid = rid();
+  const vid = LS('pk-vid') || (LS('pk-vid', rid()), LS('pk-vid')); let sid = rid();
   let notice = +LS('pk-notice') || 1, consent = (() => { try { return JSON.parse(LS('pk-consent') || 'null'); } catch { return null; } })();
   let queue = []; try { queue = JSON.parse(LS('pk-q') || '[]'); } catch { }
   const allowed = () => !!API && (!window.PKMode || PKMode.net()) && !(consent && consent.ok === false); // on by default; a user can still opt out in Privacy & data
@@ -20,7 +20,7 @@
   const backoff = () => Math.min(300000, 2000 * 2 ** Math.min(fails, 8));
   const scrub = s => String(s || '').replace(/[\w .()\-\[\]]+\.(pdf|docx?|xlsx?|pptx?|csv|jpe?g|png|webp|gif|bmp|heic|avif|epub|txt|odt|rtf)\b/gi, '[file]').replace(/\b[A-Za-z]:\\[^\s]*|\/(?:home|Users|storage)\/[^\s]*/g, '[path]').slice(0, 300);
 
-  function event(type, data) { if (!allowed()) return; queue.push({ type, ts: Date.now(), ...data }); saveQ(); clearTimeout(timer); timer = setTimeout(flush, queue.length >= 20 ? 0 : 4000); }
+  function event(type, data) { if (!allowed()) return; queue.push({ type, ts: Date.now(), sid, ...data }); saveQ(); clearTimeout(timer); timer = setTimeout(flush, queue.length >= 20 ? 0 : 4000); }
   async function flush(beacon) {
     if (!allowed() || flushing || !queue.length || !navigator.onLine) return;
     const batch = queue.slice(0, 50), body = JSON.stringify({ vid, sid, platform, ver: CFG.version || '', events: batch });
@@ -46,7 +46,27 @@
     if (r.dismiss === S.DismissReason.cancel) { consent = { ok: !on, v: notice, t: Date.now() }; LS('pk-consent', JSON.stringify(consent)); if (!consent.ok) { queue = []; saveQ(); } }
   }
 
+  /* ---------- sessions: a visit ends when the person leaves; coming back later starts a fresh one ---------- */
+  const IDLE_END = 30 * 60e3;
+  let sStart = Date.now(), lastAct = Date.now(), activeMs = 0, tickAt = Date.now(), ended = false, hiddenAt = 0, sEvents = 0;
+  const mark = () => { const n = Date.now(); if (n - tickAt < 15000) activeMs += n - tickAt; tickAt = n; lastAct = n; };
+  const startSession = () => { sStart = Date.now(); activeMs = 0; tickAt = lastAct = sStart; ended = false; sEvents = 0; event('session_start', { path: location.pathname + location.hash.slice(0, 20), screen: screen.width + 'x' + screen.height, lang: (navigator.language || '').slice(0, 12), referrer: document.referrer ? new URL(document.referrer).hostname.slice(0, 60) : '' }); };
+  const endSession = () => { if (ended) return; mark(); ended = true; event('session_end', { ms: Date.now() - sStart, active: activeMs }); flush(true); };
+  ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(t => addEventListener(t, mark, { passive: true, capture: true }));
+  addEventListener('pagehide', endSession);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); mark(); }
+    else if (ended || (hiddenAt && Date.now() - hiddenAt > IDLE_END)) { if (!ended) endSession(); sid = rid(); startSession(); }
+    else tickAt = Date.now();
+  });
+  /* what people tap and change (control names only, never what they type) */
+  const label = el => { const t = el.closest('button,a,[role=tab],[role=button],label,summary,.card,.bio-card,.nav-btn,select,input'); if (!t) return ''; if (t.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]),textarea')) return ''; return scrub(t.getAttribute('aria-label') || t.id || t.dataset.sec || t.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40); };
+  addEventListener('click', e => { try { const l = label(e.target); if (l) event('click', { detail: l, section: (window.S && S.section) || '' }); } catch { } }, { capture: true, passive: true });
+  addEventListener('change', e => { try { const t = e.target; if (!t || !t.matches) return; const nm = scrub(t.getAttribute('aria-label') || t.id || t.name || t.tagName.toLowerCase()).slice(0, 30); if (t.matches('select')) event('change', { detail: nm + '=' + scrub(t.options[t.selectedIndex] ? t.options[t.selectedIndex].text : '').slice(0, 30) }); else if (t.matches('input[type=checkbox],input[type=radio]')) event('change', { detail: nm + '=' + (t.checked ? 'on' : 'off') }); else if (t.matches('input[type=file]')) event('change', { detail: nm + '=' + (t.files ? t.files.length : 0) + ' file(s)' }); } catch { } }, { capture: true, passive: true });
+
   window.PK = {
+    ui: async () => { const S = await swal(); return { S, base, esc }; }, consent: () => allowed(),
+    event: (type, data) => event(type, data), view: name => event('view', { detail: String(name).slice(0, 40) }), vid: () => vid, send: event,
     platform, api: API, privacy,
     open: (tool, section) => event('tool_open', { tool, section }),
     run: (tool, section, ok, ms, files, bytes) => event('tool_run', { tool, section, ok: ok ? 1 : 0, ms: Math.round(ms), files, bytes }),
@@ -56,6 +76,6 @@
   addEventListener('error', e => event('error', { msg: scrub(e.message || 'script error') }));
   addEventListener('unhandledrejection', e => event('error', { msg: scrub((e.reason && e.reason.message) || String(e.reason || 'promise rejected')) }));
   addEventListener('appinstalled', () => PK.install());
-  const start = () => { event('visit', { path: location.pathname + location.hash.slice(0, 20) }); const b = document.getElementById('privacy'); if (b) b.onclick = privacy; };
+  const start = () => { startSession(); event('visit', { path: location.pathname + location.hash.slice(0, 20) }); const b = document.getElementById('privacy'); if (b) b.onclick = privacy; };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

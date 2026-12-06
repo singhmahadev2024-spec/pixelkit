@@ -22,6 +22,18 @@ CREATE TABLE IF NOT EXISTS error_status(fp TEXT PRIMARY KEY, resolved INTEGER DE
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, actor TEXT, action TEXT, detail TEXT, ip_hash TEXT);
 `);
+const hasCol = (t, c) => db.prepare('PRAGMA table_info(' + t + ')').all().some(r => r.name === c);
+if (!hasCol('events', 'detail')) db.exec('ALTER TABLE events ADD COLUMN detail TEXT');
+db.exec(`
+CREATE INDEX IF NOT EXISTS ev_sid ON events(sid, ts); CREATE INDEX IF NOT EXISTS ev_vid ON events(vid, ts);
+CREATE TABLE IF NOT EXISTS sessions(
+  sid TEXT PRIMARY KEY, vid TEXT, platform TEXT, ver TEXT, started INTEGER, last INTEGER, ended INTEGER, events INTEGER DEFAULT 0, runs INTEGER DEFAULT 0, errors INTEGER DEFAULT 0,
+  active_ms INTEGER DEFAULT 0, total_ms INTEGER DEFAULT 0, entry TEXT, browser TEXT, os TEXT, device TEXT, country TEXT, screen TEXT, lang TEXT, referrer TEXT);
+CREATE INDEX IF NOT EXISTS se_last ON sessions(last); CREATE INDEX IF NOT EXISTS se_vid ON sessions(vid);
+CREATE TABLE IF NOT EXISTS biodata(
+  vid TEXT PRIMARY KEY, name TEXT, tpl INTEGER, data TEXT NOT NULL, bytes INTEGER, created INTEGER, updated INTEGER, saves INTEGER DEFAULT 1, platform TEXT, ver TEXT, consent_ts INTEGER);
+CREATE INDEX IF NOT EXISTS bio_upd ON biodata(updated);
+`);
 const q = {};
 const stmt = sql => q[sql] || (q[sql] = db.prepare(sql));
 const all = (sql, ...a) => stmt(sql).all(...a), get = (sql, ...a) => stmt(sql).get(...a), run = (sql, ...a) => stmt(sql).run(...a);

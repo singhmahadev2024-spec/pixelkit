@@ -60,7 +60,7 @@ const VIEWS = {
     const st = VIEWS._est || 'open', e = await api('/errors?days=' + days() + '&status=' + st);
     const box = h('div', {}, h('div', { class: 'row' }, ['open', 'resolved', 'all'].map(s => h('button', { class: 'btn sm' + (s === st ? ' primary' : ''), onclick: () => { VIEWS._est = s; load(); } }, s))),
       h('div', { class: 'card' }, h('h3', {}, 'Errors, grouped by cause'), chart(e.trend.sort((a, b) => a.day < b.day ? -1 : 1), [{ k: 'errors', t: 'Errors per day', c: R }]), h('p', { class: 'note' }, 'Messages are scrubbed of emails, links and file names before they are stored.')),
-      h('div', { class: 'card' }, table([{ t: 'Error', c: 'msg', f: r => r.msg }, { t: 'Tool', f: r => r.tool || '' }, { t: 'Count', n: 1, f: r => num(r.count) }, { t: 'Users', n: 1, f: r => num(r.users) }, { t: 'Where', f: r => (r.platforms || '') + (r.browsers ? ' · ' + r.browsers : '') }, { t: 'Version', f: r => r.ver || '' }, { t: 'Last seen', f: r => ago(r.last_ts) },
+      h('div', { class: 'card' }, table([{ t: 'Error', c: 'msg', f: r => r.msg }, { t: 'Tool / detail', f: r => [r.tool, r.detail].filter(Boolean).join(' · ') }, { t: 'Count', n: 1, f: r => num(r.count) }, { t: 'Users', n: 1, f: r => num(r.users) }, { t: 'Where', f: r => (r.platforms || '') + (r.browsers ? ' · ' + r.browsers : '') }, { t: 'Version', f: r => r.ver || '' }, { t: 'Last seen', f: r => ago(r.last_ts) },
         { t: '', f: r => h('button', { class: 'btn sm', onclick: async () => { await api('/errors/resolve', { method: 'POST', body: { fp: r.fp, resolved: !r.resolved } }); load(); } }, r.resolved ? 'Reopen' : 'Resolve') }], e.rows, 'No errors. ')));
     return box;
   },
@@ -85,8 +85,30 @@ const VIEWS = {
   },
   async activity() {
     const t = VIEWS._at || '', e = await api('/events?limit=100' + (t ? '&type=' + t : ''));
-    return h('div', {}, h('div', { class: 'row' }, ['', 'visit', 'tool_open', 'tool_run', 'error', 'share', 'download', 'install'].map(s => h('button', { class: 'btn sm' + (s === t ? ' primary' : ''), onclick: () => { VIEWS._at = s; load(); } }, s || 'all')), h('a', { class: 'btn sm', href: '/admin/api/export/events.csv' }, 'Export CSV')),
+    return h('div', {}, h('div', { class: 'row' }, ['', 'session_start', 'session_end', 'view', 'click', 'change', 'save', 'biodata', 'visit', 'tool_open', 'tool_run', 'error', 'download', 'install'].map(s => h('button', { class: 'btn sm' + (s === t ? ' primary' : ''), onclick: () => { VIEWS._at = s; load(); } }, s || 'all')), h('a', { class: 'btn sm', href: '/admin/api/export/events.csv' }, 'Export CSV')),
       h('div', { class: 'card' }, table([{ t: 'When', f: r => ago(r.ts) }, { t: 'Event', f: r => h('span', { class: 'tag' + (r.type === 'error' ? ' bad' : '') }, r.type) }, { t: 'Tool', f: r => r.tool || '' }, { t: 'Platform', f: r => r.platform || '' }, { t: 'Result', f: r => r.ok == null ? '' : r.ok ? 'ok' : 'failed' }, { t: 'Time', n: 1, f: r => r.ms != null ? r.ms + ' ms' : '' }, { t: 'Detail', c: 'msg', f: r => r.msg || '' }, { t: 'Device', f: r => [r.browser, r.os].filter(Boolean).join(' / ') }], e.rows, 'No events yet.')));
+  },
+  async sessions() {
+    const d = await api('/sessions?days=' + days()), t = d.totals, dur = ms => !ms ? '-' : ms < 60e3 ? Math.round(ms / 1000) + ' s' : Math.floor(ms / 60e3) + ' min ' + Math.round(ms % 60e3 / 1000) + ' s';
+    const state = r => r.ended ? h('span', { class: 'tag' }, 'left') : (d.now - r.last < 5 * 60e3 ? h('span', { class: 'tag ok' }, 'live') : h('span', { class: 'tag' }, 'dropped'));
+    return h('div', {}, h('div', { class: 'grid' }, stat('Sessions', num(t.n), 'a session ends when the person leaves', 'g'), stat('Different users', num(t.users), '', 'g'), stat('Average time active', dur(t.avg_active), 'average stay ' + dur(t.avg_total), 'o'), stat('Actions per session', (t.avg_events || 0).toFixed(1), num(t.abandoned) + ' closed without a goodbye', 'o')),
+      h('div', { class: 'card' }, h('div', { class: 'row' }, h('h3', {}, 'Every visit'), h('a', { class: 'btn sm', href: '/admin/api/export/sessions.csv' }, 'Export CSV')), table([{ t: 'Started', f: r => when(r.started) }, { t: 'User', f: r => h('a', { href: '#users', onclick: () => { VIEWS._uv = r.vid; page = 'users'; location.hash = 'users'; load(); } }, (r.vid || '').slice(0, 8)) }, { t: 'Status', f: state },
+        { t: 'Active', n: 1, f: r => dur(r.active_ms) }, { t: 'Stay', n: 1, f: r => dur(r.total_ms || (r.last - r.started)) }, { t: 'Actions', n: 1, f: r => num(r.events) }, { t: 'Runs', n: 1, f: r => num(r.runs) }, { t: 'Errors', n: 1, f: r => num(r.errors) },
+        { t: 'Where', f: r => [r.platform, r.os, r.browser, r.country].filter(Boolean).join(' · ') }, { t: 'Came from', f: r => r.referrer || 'direct' },
+        { t: '', f: r => h('button', { class: 'btn sm', onclick: () => timeline(r.sid) }, 'Timeline') }], d.rows, 'No sessions yet.')));
+  },
+  async users() {
+    if (VIEWS._uv) { const vid = VIEWS._uv; VIEWS._uv = null; return userDetail(vid); }
+    const d = await api('/users?days=' + days());
+    return h('div', { class: 'card' }, h('h3', {}, 'Every user (random id on their device, no names unless they saved a biodata)'), table([{ t: 'User', f: r => h('a', { href: '#users', onclick: e => { e.preventDefault(); VIEWS._uv = r.vid; load(); } }, r.vid.slice(0, 8)) }, { t: 'Biodata', f: r => r.has_bio ? (r.bio_name || 'saved') : '' }, { t: 'First seen', f: r => when(r.first_seen) }, { t: 'Last seen', f: r => ago(r.last_seen) },
+      { t: 'Sessions', n: 1, f: r => num(r.sessions) }, { t: 'Actions', n: 1, f: r => num(r.events) }, { t: 'Runs', n: 1, f: r => num(r.runs) }, { t: 'Errors', n: 1, f: r => num(r.errors) }, { t: 'Time active', n: 1, f: r => Math.round(r.active_ms / 60e3) + ' min' }, { t: 'Where', f: r => [r.platform, r.os, r.country].filter(Boolean).join(' · ') }], d.rows, 'No users yet.'));
+  },
+  async biodata() {
+    const d = await api('/biodata'), t = d.totals;
+    return h('div', {}, h('div', { class: 'grid' }, stat('Biodata saved', num(t.n), 'only from people who agreed in the app', 'g'), stat('Auto-saves', num(t.saves), '', 'o'), stat('Stored', bytes(t.bytes), '', 'o')),
+      h('div', { class: 'card' }, h('div', { class: 'row' }, h('h3', {}, 'Saved biodata'), h('a', { class: 'btn sm', href: '/admin/api/export/biodata.csv' }, 'Export list')), h('p', { class: 'note' }, 'These are personal details. Open them only when needed; each view and download is written to the audit log.'),
+        table([{ t: 'Name', f: r => r.name || '(no name)' }, { t: 'Template', n: 1, f: r => r.tpl != null ? '#' + (r.tpl + 1) : '' }, { t: 'Last saved', f: r => when(r.updated) }, { t: 'Saves', n: 1, f: r => num(r.saves) }, { t: 'Size', n: 1, f: r => bytes(r.bytes) }, { t: 'From', f: r => r.platform || '' },
+          { t: '', f: r => h('span', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => bioDetail(r.vid) }, 'View'), h('a', { class: 'btn sm', href: '/admin/api/biodata/' + r.vid + '/download' }, 'Download'), h('button', { class: 'btn sm danger', onclick: async () => { if (confirm('Delete this saved biodata?')) { await api('/biodata/' + r.vid, { method: 'DELETE' }); load(); } } }, 'Delete')) }], d.rows, 'Nothing saved yet.')));
   },
   async revenue() {
     const r = await api('/revenue'); CUR = r.currency; const src = h('input', { placeholder: 'Source (AdSense, Pro plan…)', maxlength: 40 }), amt = h('input', { type: 'number', step: '0.01', placeholder: 'Amount' }), day = h('input', { type: 'date' }), note = h('input', { placeholder: 'Note (optional)' }), err = h('div', { class: 'err' });
@@ -107,7 +129,28 @@ const VIEWS = {
   },
   async audit() { const a = await api('/audit'); return h('div', { class: 'card' }, h('h3', {}, 'Admin audit log'), table([{ t: 'When', f: r => when(r.ts) }, { t: 'Who', f: r => r.actor }, { t: 'Action', f: r => r.action }, { t: 'Detail', c: 'msg', f: r => r.detail }], a.rows)); }
 };
-const TITLES = { overview: 'Overview', tools: 'Tools used', errors: 'Error tracking', uploads: 'Server uploads', visitors: 'Visitors', activity: 'Live activity', revenue: 'Revenue', settings: 'Settings', audit: 'Audit log' };
+function modal(title, body) {
+  const m = h('div', { style: 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:grid;place-items:center;padding:16px', onclick: e => { if (e.target === m) m.remove(); } },
+    h('div', { class: 'card', style: 'max-width:860px;width:100%;max-height:88vh;overflow:auto;background:var(--card,#fff)' }, h('div', { class: 'row' }, h('h3', {}, title), h('button', { class: 'btn sm', onclick: () => m.remove() }, 'Close')), body));
+  document.body.append(m);
+}
+async function timeline(sid) {
+  const d = await api('/sessions/' + sid), s = d.session, t0 = s.started;
+  modal('Session ' + sid.slice(0, 8) + ' · ' + when(s.started), table([{ t: 'After', f: r => '+' + Math.round((r.ts - t0) / 1000) + ' s' }, { t: 'Event', f: r => h('span', { class: 'tag' + (r.type === 'error' ? ' bad' : '') }, r.type) }, { t: 'What', f: r => [r.tool, r.section, r.detail, r.path, r.msg].filter(Boolean).join(' · ') }, { t: 'Result', f: r => r.ok == null ? '' : r.ok ? 'ok' : 'failed' }, { t: 'Took', n: 1, f: r => r.ms != null ? (r.ms / 1000).toFixed(1) + ' s' : '' }], d.events, 'No events.'));
+}
+async function userDetail(vid) {
+  const d = await api('/users/' + vid);
+  return h('div', {}, h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => load() }, '← All users'), h('b', {}, 'User ' + vid.slice(0, 8))),
+    h('div', { class: 'two' }, h('div', { class: 'card' }, h('h3', {}, 'Tools used'), table([{ t: 'Tool', f: r => r.tool }, { t: 'Runs', n: 1, f: r => num(r.runs) }, { t: 'Failed', n: 1, f: r => num(r.fails) }], d.tools, 'No tool runs.')),
+      h('div', { class: 'card' }, h('h3', {}, 'Sessions'), table([{ t: 'Started', f: r => when(r.started) }, { t: 'Actions', n: 1, f: r => num(r.events) }, { t: '', f: r => h('button', { class: 'btn sm', onclick: () => timeline(r.sid) }, 'Timeline') }], d.sessions, 'None.'))),
+    h('div', { class: 'card' }, h('h3', {}, 'Latest events'), table([{ t: 'When', f: r => when(r.ts) }, { t: 'Event', f: r => h('span', { class: 'tag' + (r.type === 'error' ? ' bad' : '') }, r.type) }, { t: 'What', f: r => [r.tool, r.section, r.detail, r.msg].filter(Boolean).join(' · ') }], d.events, 'None.')));
+}
+async function bioDetail(vid) {
+  const r = await api('/biodata/' + vid), d = r.data, flat = [];
+  const walk = (o, p) => { for (const k in o) { const v = o[k]; if (v && typeof v === 'object') walk(v, p ? p + ' › ' + k : k); else if (v !== '' && v != null && v !== false) flat.push([p ? p + ' › ' + k : k, String(v)]); } };
+  walk(d, ''); modal((r.name || 'Biodata') + ' · template #' + ((r.tpl || 0) + 1), table([{ t: 'Field', f: x => x[0] }, { t: 'Value', f: x => x[1].slice(0, 300) }], flat, 'Empty.'));
+}
+const TITLES = { overview: 'Overview', tools: 'Tools used', errors: 'Error tracking', uploads: 'Server uploads', visitors: 'Visitors', sessions: 'Sessions', users: 'Users', biodata: 'Saved biodata', activity: 'Live activity', revenue: 'Revenue', settings: 'Settings', audit: 'Audit log' };
 let page = location.hash.slice(1); if (!VIEWS[page]) page = 'overview';
 async function load() {
   $('#title').textContent = TITLES[page]; $('#nav').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.p === page));
@@ -122,5 +165,5 @@ async function boot() {
 $('#lf').addEventListener('submit', async e => { e.preventDefault(); $('#le').textContent = ''; try { await api('/login', { method: 'POST', body: { user: $('#lu').value, password: $('#lp').value } }); $('#lp').value = ''; boot(); } catch (x) { $('#le').textContent = x.message; } });
 $('#out').addEventListener('click', async () => { await api('/logout', { method: 'POST', body: {} }).catch(() => 0); showLogin(); });
 $('#ref').addEventListener('click', load); $('#days').addEventListener('change', load);
-setInterval(() => { if (page === 'overview' || page === 'activity') load(); }, 30000);
+setInterval(() => { if (page === 'overview' || page === 'activity' || page === 'sessions') load(); }, 30000);
 boot();
