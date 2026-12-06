@@ -20,15 +20,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.webkit.WebViewAssetLoader
-import com.i3mitrakosh.sutrapix.core.AppSettings
-import com.i3mitrakosh.sutrapix.core.FileSaver
-import com.i3mitrakosh.sutrapix.core.UpdateInstaller
+import com.i3mitrakosh.sutrapix.domain.AppSettings
+import com.i3mitrakosh.sutrapix.data.FileSaver
 
 /** Callbacks from the engine to the screen layer. */
 interface EngineHost {
     fun onEngineReady()
     fun onEngineError(message: String)
     fun onBackNotConsumed()
+    fun onUpdateRequested()
 }
 
 /**
@@ -45,14 +45,9 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
         }
 
     private val saver = FileSaver(activity) { intent -> activity.runOnUiThread { runCatching { activity.startActivity(intent) } } }
-    private val updater = UpdateInstaller(
-        activity,
-        startActivity = { i -> activity.runOnUiThread { runCatching { activity.startActivity(i) } } },
-        progress = { d, t -> js("window.PKUpdateProgress&&PKUpdateProgress($d,$t)") },
-        state = { m -> js("window.PKUpdateState&&PKUpdateState(" + org.json.JSONObject.quote(m) + ")") },
-    )
     private val bridge = WebBridge(
-        saver, updater,
+        saver,
+        onCheckUpdates = { activity.runOnUiThread { host.onUpdateRequested() } },
         openExternal = { u -> activity.runOnUiThread { runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, u)) } } },
         backResult = { consumed -> activity.runOnUiThread { if (!consumed) host.onBackNotConsumed() } },
     )
@@ -147,8 +142,6 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
         if (!Regex("[A-Za-z0-9_-]{10,100}").matches(code)) return
         js("(function t(n){if(window.PKAuthCode){PKAuthCode('$code')}else if(n<50){setTimeout(function(){t(n+1)},200)}})(0)")
     }
-
-    fun checkUpdates() = js("window.PKUpdate&&PKUpdate.check(true)")
 
     /** Asks the engine to close a dialog or step back first; it answers through [WebBridge.backResult]. */
     fun back() {

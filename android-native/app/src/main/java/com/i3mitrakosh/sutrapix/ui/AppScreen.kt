@@ -62,17 +62,19 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.collectAsState
 import android.view.ViewGroup
 import com.i3mitrakosh.sutrapix.BuildConfig
-import com.i3mitrakosh.sutrapix.core.AppModule
-import com.i3mitrakosh.sutrapix.core.AppSettings
-import com.i3mitrakosh.sutrapix.core.NetMode
-import com.i3mitrakosh.sutrapix.core.Modules
+import com.i3mitrakosh.sutrapix.domain.AppModule
+import com.i3mitrakosh.sutrapix.domain.AppSettings
+import com.i3mitrakosh.sutrapix.domain.NetMode
+import com.i3mitrakosh.sutrapix.domain.Modules
 import com.i3mitrakosh.sutrapix.web.Engine
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppScreen(vm: MainViewModel, engine: Engine, onRetry: () -> Unit) {
+fun AppScreen(vm: MainViewModel, updates: UpdateViewModel, engine: Engine, onRetry: () -> Unit) {
     val state by vm.state.collectAsState()
+    val update by updates.state.collectAsState()
+    val checkNow = { updates.check(manual = true, offlineMode = state.settings.mode == "offline") }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
 
@@ -110,7 +112,7 @@ fun AppScreen(vm: MainViewModel, engine: Engine, onRetry: () -> Unit) {
                     HorizontalDivider(Modifier.padding(vertical = 8.dp, horizontal = 16.dp))
                     DrawerAction("Sign in / account", Icons.Default.Person) { scope.launch { drawer.close() }; engine.openAccount() }
                     DrawerAction("Settings", Icons.Default.Settings) { scope.launch { drawer.close() }; openSettings() }
-                    DrawerAction("Check for updates", Icons.Default.Refresh) { scope.launch { drawer.close() }; engine.checkUpdates() }
+                    DrawerAction("Check for updates", Icons.Default.Refresh) { scope.launch { drawer.close() }; checkNow() }
                     DrawerAction("About Sutrapix", Icons.Default.Info) { scope.launch { drawer.close() }; vm.showAbout(true) }
                 }
             }
@@ -151,7 +153,15 @@ fun AppScreen(vm: MainViewModel, engine: Engine, onRetry: () -> Unit) {
         }
     }
 
-    if (state.showSettings) SettingsScreen(settings = state.settings, engine = engine, onChange = change, onBack = { vm.showSettings(false) })
+    if (state.showSettings) SettingsScreen(settings = state.settings, engine = engine, onChange = change, onCheckUpdates = { vm.showSettings(false); checkNow() }, onBack = { vm.showSettings(false) })
+    UpdateDialog(
+        state = update,
+        onUpdate = updates::install,
+        onLater = updates::dismiss,
+        onCancel = updates::cancel,
+        onPermission = updates::openPermissionScreen,
+        onCheckAnyway = { updates.check(manual = true, offlineMode = true, force = true) },
+    )
     if (state.showAbout) AboutDialog(onDismiss = { vm.showAbout(false) })
 }
 

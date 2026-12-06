@@ -5,8 +5,7 @@ import android.net.Uri
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import com.i3mitrakosh.sutrapix.BuildConfig
-import com.i3mitrakosh.sutrapix.core.FileSaver
-import com.i3mitrakosh.sutrapix.core.UpdateInstaller
+import com.i3mitrakosh.sutrapix.data.FileSaver
 import org.json.JSONObject
 
 /**
@@ -15,10 +14,12 @@ import org.json.JSONObject
  */
 class WebBridge(
     private val saver: FileSaver,
-    private val updater: UpdateInstaller,
+    private val onCheckUpdates: () -> Unit,
     private val openExternal: (Uri) -> Unit,
     private val backResult: (Boolean) -> Unit,
 ) {
+    @JavascriptInterface fun installUpdate(url: String) = onCheckUpdates()
+
     @JavascriptInterface fun begin(name: String, mime: String, share: Boolean) = saver.begin(name, mime, share)
 
     @JavascriptInterface fun chunk(b64: String) = saver.chunk(Base64.decode(b64, Base64.DEFAULT))
@@ -32,7 +33,8 @@ class WebBridge(
 
     @JavascriptInterface fun backResult(consumed: Boolean) = backResult.invoke(consumed)
 
-    @JavascriptInterface fun installUpdate(url: String) = updater.install(url)
+    /** The web Settings dialog's "Check now" button; the native shell does the checking. */
+    @JavascriptInterface fun checkUpdates() = onCheckUpdates()
 
     @JavascriptInterface fun openUrl(url: String) {
         val u = Uri.parse(url)

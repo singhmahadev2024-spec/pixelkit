@@ -8,6 +8,7 @@ plugins {
 // Version comes from the repo's package.json so the website, desktop and Android builds always agree.
 val pkgJson = file("../../package.json").readText()
 val appVersion = Regex("\"version\"\\s*:\\s*\"([^\"]+)\"").find(pkgJson)!!.groupValues[1]
+val repoSlug = Regex("repo\\s*:\\s*\"([^\"]+)\"").find(file("../../www/config.js").readText())!!.groupValues[1]
 val (vMajor, vMinor, vPatch) = appVersion.split(".").map { it.toIntOrNull() ?: 0 }.let { Triple(it[0], it[1], it.getOrElse(2) { 0 }) }
 
 android {
@@ -20,6 +21,7 @@ android {
         targetSdk = 34
         versionCode = vMajor * 10000 + vMinor * 100 + vPatch
         versionName = appVersion
+        buildConfigField("String", "GITHUB_REPO", "\"$repoSlug\"")
     }
 
     signingConfigs {
@@ -76,4 +78,5 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.webkit:webkit:1.11.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation("junit:junit:4.13.2")
 }

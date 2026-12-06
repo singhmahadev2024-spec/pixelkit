@@ -2,10 +2,10 @@ package com.i3mitrakosh.sutrapix.ui
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
-import com.i3mitrakosh.sutrapix.core.AppModule
-import com.i3mitrakosh.sutrapix.core.AppSettings
-import com.i3mitrakosh.sutrapix.core.Modules
-import com.i3mitrakosh.sutrapix.core.Prefs
+import com.i3mitrakosh.sutrapix.domain.AppModule
+import com.i3mitrakosh.sutrapix.domain.AppSettings
+import com.i3mitrakosh.sutrapix.domain.Modules
+import com.i3mitrakosh.sutrapix.SutrapixApp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,7 +22,7 @@ data class UiState(
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
-    private val prefs = Prefs(app)
+    private val prefs = (app as SutrapixApp).container.prefs
     private val _state = MutableStateFlow(UiState(module = Modules.byId(prefs.lastModule)))
     val state: StateFlow<UiState> = _state.asStateFlow()
 

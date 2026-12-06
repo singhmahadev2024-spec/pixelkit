@@ -3,6 +3,8 @@
    - Android: looks for a newer release on GitHub and offers the new APK.
    - Desktop: the app checks for itself (see desktop/main/updater.js); this file only adds the "Check now" button. */
 (() => {
+  /* the native Android app checks, downloads and installs updates itself (Kotlin); this file only forwards the "Check now" button */
+  if (window.PKNative) { window.PKUpdate = { mode: 'Automatic (native)', check: () => { try { window.PKNative.checkUpdates(); } catch (e) { } return Promise.resolve('native'); } }; return; }
   const CFG = window.PK_CONFIG || {}, P = window.Platform, kind = P ? P.kind : 'web';
   const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
   const num = v => String(v || '').replace(/^v/i, '').split(/[.\-+]/).slice(0, 3).map(x => parseInt(x, 10) || 0);

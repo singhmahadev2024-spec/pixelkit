@@ -1,0 +1,84 @@
+package com.i3mitrakosh.sutrapix.ui
+
+import android.app.Application
+import android.content.Intent
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.i3mitrakosh.sutrapix.BuildConfig
+import com.i3mitrakosh.sutrapix.SutrapixApp
+import com.i3mitrakosh.sutrapix.domain.UpdateInfo
+import com.i3mitrakosh.sutrapix.domain.UpdateState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/** Checks GitHub for a newer release, downloads it, and hands Android's installer an intent. No web page involved. */
+class UpdateViewModel(app: Application) : AndroidViewModel(app) {
+    private val c = (app as SutrapixApp).container
+    private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
+    val state: StateFlow<UpdateState> = _state.asStateFlow()
+    private val _launch = MutableSharedFlow<Intent>(extraBufferCapacity = 2, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    /** Intents the activity should start (installer, permission screen). */
+    val launch: SharedFlow<Intent> = _launch.asSharedFlow()
+    private var job: Job? = null
+
+    /**
+     * [manual] checks always show a result. Automatic ones stay silent unless an update exists.
+     * In Offline mode an automatic check never runs, and a manual one asks first ([force] means they agreed).
+     */
+    fun check(manual: Boolean, offlineMode: Boolean, force: Boolean = false) {
+        if (job?.isActive == true) return
+        if (offlineMode && !force) { if (manual) _state.value = UpdateState.OfflineModeBlocked; return }
+        if (!manual) {
+            val last = c.prefs.lastUpdateCheck
+            if (System.currentTimeMillis() - last < 20 * 3600_000L) return
+        }
+        if (!c.connectivity.isOnline()) { if (manual) _state.value = UpdateState.Failed("No internet connection. Connect to Wi-Fi or mobile data and try again."); return }
+        if (manual) _state.value = UpdateState.Checking
+        job = viewModelScope.launch {
+            try {
+                val info = c.updateRepository.newerThan(BuildConfig.VERSION_NAME)
+                c.prefs.lastUpdateCheck = System.currentTimeMillis()
+                _state.value = when {
+                    info != null -> UpdateState.Available(info)
+                    manual -> UpdateState.UpToDate(BuildConfig.VERSION_NAME)
+                    else -> UpdateState.Idle
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (manual) _state.value = UpdateState.Failed("Could not reach the update server. Try again in a moment.") else _state.value = UpdateState.Idle
+            }
+        }
+    }
+
+    fun install(info: UpdateInfo) {
+        if (job?.isActive == true) return
+        if (!c.apkInstaller.canInstall()) { _state.value = UpdateState.NeedsPermission(info); return }
+        _state.value = UpdateState.Downloading(info, 0, info.sizeBytes)
+        job = viewModelScope.launch {
+            try {
+                val apk = c.apkInstaller.download(info.apkUrl) { d, t -> _state.value = UpdateState.Downloading(info, d, if (t > 0) t else info.sizeBytes) }
+                _state.value = UpdateState.Idle
+                _launch.tryEmit(c.apkInstaller.installIntent(apk))
+            } catch (e: CancellationException) {
+                _state.value = UpdateState.Available(info); throw e
+            } catch (e: Exception) {
+                _state.value = UpdateState.Failed("The download failed: " + (e.message ?: "unknown error").take(80))
+            }
+        }
+    }
+
+    fun openPermissionScreen() { _launch.tryEmit(c.apkInstaller.permissionIntent()); _state.value = UpdateState.Idle }
+
+    fun cancel() { job?.cancel(); dismiss() }
+
+    fun dismiss() { if (_state.value !is UpdateState.Downloading) _state.value = UpdateState.Idle }
+}

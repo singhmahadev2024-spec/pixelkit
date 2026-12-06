@@ -41,8 +41,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.i3mitrakosh.sutrapix.BuildConfig
-import com.i3mitrakosh.sutrapix.core.AppSettings
-import com.i3mitrakosh.sutrapix.core.NetMode
+import com.i3mitrakosh.sutrapix.domain.AppSettings
+import com.i3mitrakosh.sutrapix.domain.NetMode
 import com.i3mitrakosh.sutrapix.web.Engine
 
 /** Full-screen native Settings. Every switch here is written straight into the engine, so it takes effect at once. */
@@ -52,6 +52,7 @@ fun SettingsScreen(
     settings: AppSettings,
     engine: Engine,
     onChange: (AppSettings) -> Unit,
+    onCheckUpdates: () -> Unit,
     onBack: () -> Unit,
 ) {
     val ctx = LocalContext.current
@@ -105,7 +106,7 @@ fun SettingsScreen(
                             Toast.makeText(ctx, if (n > 0) "Cleared " + n + " item(s)" else "Cache cleared", Toast.LENGTH_SHORT).show()
                         }
                         HorizontalDivider()
-                        ActionRow("Check for updates", "Version " + BuildConfig.VERSION_NAME + ". Updates install inside the app.") { engine.checkUpdates(); onBack() }
+                        ActionRow("Check for updates", "Version " + BuildConfig.VERSION_NAME + ". Updates install inside the app.") { onCheckUpdates() }
                         HorizontalDivider()
                         ActionRow("Advanced settings", "Background remover model, shortcuts and more.") { engine.openSettings(); onBack() }
                     }
