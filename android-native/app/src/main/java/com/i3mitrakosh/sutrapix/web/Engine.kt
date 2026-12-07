@@ -25,6 +25,7 @@ import com.i3mitrakosh.sutrapix.data.FileSaver
 
 /** Callbacks from the engine to the screen layer. */
 interface EngineHost {
+    fun onFullscreen(on: Boolean)
     fun onEngineReady()
     fun onEngineError(message: String)
     fun onBackNotConsumed()
@@ -50,6 +51,7 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
         onCheckUpdates = { activity.runOnUiThread { host.onUpdateRequested() } },
         openExternal = { u -> activity.runOnUiThread { runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, u)) } } },
         backResult = { consumed -> activity.runOnUiThread { if (!consumed) host.onBackNotConsumed() } },
+        fullscreen = { on -> activity.runOnUiThread { host.onFullscreen(on) } },
     )
     private val loader = WebViewAssetLoader.Builder()
         .setDomain(DOMAIN)
@@ -112,7 +114,21 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
 
     fun openSettings() = js("window.PKUI&&PKUI.settings()")
 
+    /** Opens [toolId] inside [moduleId] (used by the Home shortcuts); waits until the engine is ready. */
+    fun openTool(moduleId: String, toolId: String) = js("(function t(n){if(window.pkGo&&window.pkMenuPick){pkGo('" + moduleId.replace("'", "") + "');pkMenuPick('tools','" + toolId.replace("'", "") + "')}else if(n<60){setTimeout(function(){t(n+1)},100)}})(0)")
+
     fun toggleTools() = js("window.pkSide&&pkSide()")
+
+    /** The tools (or Biodata categories) of the current module, as one list for the native side menu. */
+    fun readMenu(done: (MenuData?) -> Unit) {
+        activity.runOnUiThread {
+            webView.evaluateJavascript("(window.pkMenu?pkMenu():'')") { raw ->
+                done(try { MenuData.parse(raw) } catch (e: Exception) { null })
+            }
+        }
+    }
+
+    fun pickMenu(kind: String, id: String) = js("window.pkMenuPick&&pkMenuPick('" + kind.replace("'", "") + "','" + id.replace("'", "").replace("\\", "") + "')")
 
     /** Reads the engine's current switches (connection mode, theme, save location, stats, signed-in name). */
     fun readSettings(done: (AppSettings) -> Unit) {

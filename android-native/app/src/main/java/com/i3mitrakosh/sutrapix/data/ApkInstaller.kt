@@ -1,0 +1,74 @@
+package com.i3mitrakosh.sutrapix.data
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.coroutines.coroutineContext
+
+/** Downloads a release APK into the app cache and builds the intents that install it. Only GitHub hosts are trusted. */
+class ApkInstaller(private val context: Context) {
+
+    fun canInstall(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+
+    fun permissionIntent(): Intent =
+        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    fun installIntent(apk: File): Intent {
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", apk)
+        return Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    suspend fun download(url: String, onProgress: (done: Long, total: Long) -> Unit): File = withContext(Dispatchers.IO) {
+        val first = runCatching { URL(url) }.getOrNull()
+        require(first != null && trusted(first)) { "This update link is not trusted." }
+        val dir = File(context.cacheDir, "updates").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val apk = File(dir, "Sutrapix-update.apk")
+        var conn = first.openConnection() as HttpURLConnection
+        conn.connectTimeout = 15_000; conn.readTimeout = 30_000
+        var hops = 0
+        while (conn.responseCode in 300..399 && hops++ < 5) {
+            val next = URL(conn.getHeaderField("Location"))
+            require(trusted(next)) { "Unexpected redirect." }
+            conn.disconnect()
+            conn = next.openConnection() as HttpURLConnection
+            conn.connectTimeout = 15_000; conn.readTimeout = 30_000
+        }
+        try {
+            check(conn.responseCode == 200) { "Server answered " + conn.responseCode }
+            val total = conn.contentLength.toLong()
+            var done = 0L; var last = 0L
+            conn.inputStream.use { input ->
+                apk.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        coroutineContext.ensureActive()
+                        val n = input.read(buf); if (n < 0) break
+                        out.write(buf, 0, n); done += n
+                        val now = System.currentTimeMillis()
+                        if (now - last > 200) { last = now; onProgress(done, total) }
+                    }
+                }
+            }
+            check(total <= 0 || done == total) { "The download was cut short." }
+            onProgress(done, total)
+            apk
+        } catch (e: Exception) {
+            apk.delete(); throw e
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun trusted(u: URL) = u.protocol == "https" && (u.host == "github.com" || u.host.endsWith(".githubusercontent.com"))
+}

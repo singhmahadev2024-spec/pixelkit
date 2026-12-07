@@ -99,3 +99,27 @@ html[data-native] #bottomnav{display:none!important}
 html[data-native][data-form=phone] body{padding-bottom:env(safe-area-inset-bottom)}
 html[data-native] body{overflow-x:hidden}
 html[data-native] #statusbar{display:none}
+
+/* Biodata editor on phones: Edit / Preview switch, one pane at a time */
+.bio-seg{display:none}
+@media(max-width:820px){
+  .bio-seg{display:flex;gap:6px;position:sticky;top:0;z-index:5;background:var(--paper,#fcf7ec);padding:6px 0;margin:0 0 6px}
+  .bio-segb{flex:1;border:1px solid var(--line,#d8cfc0);background:transparent;color:inherit;border-radius:999px;font:inherit;font-weight:600;min-height:42px;cursor:pointer}
+  .bio-segb.on{background:var(--green,#138808);color:#fff;border-color:transparent}
+  .bio-edit[data-pane=edit] .bio-preview{display:none}
+  .bio-edit[data-pane=prev] .bio-left{display:none}
+  .bio-left{padding-right:0}
+}
+html[data-native] aside{display:none!important}
+html[data-native] .bio-seg{top:0}
+html[data-native] .modal-body,html[data-native] .modal-card{padding-left:10px;padding-right:10px}
+/* phones: a full-screen editor keeps a slim header so the form and preview get the room */
+@media(max-width:820px){
+  .pk-modal.full{padding:0}.pk-modal.full .pk-box{border-radius:0}
+  .pk-modal.full .pk-head{flex-wrap:wrap;padding:4px 8px;gap:4px 6px}
+  .pk-modal.full .pk-acts{display:contents}
+  .pk-modal.full .pk-title{order:1;flex:1 1 0}
+  .pk-modal.full .pk-title b{font-size:16px}.pk-modal.full .pk-title small{display:none}
+  .pk-modal.full .pk-x{order:2}
+  .pk-modal.full .pk-acts .btn{order:3;flex:1 1 auto;padding:4px 10px;font-size:12.5px;min-height:34px;white-space:nowrap}
+}

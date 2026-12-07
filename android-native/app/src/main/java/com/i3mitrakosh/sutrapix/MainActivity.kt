@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity(), EngineHost {
         setContent {
             val st by vm.state.collectAsState()
             SutrapixTheme(dark = when (st.settings.theme) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }) {
-                AppScreen(vm = vm, updates = updates, engine = engine, onRetry = { engine.load() })
+                AppScreen(vm = vm, updates = updates, engine = engine, onRetry = { engine.load() }, onExit = { finish() })
             }
         }
     }
@@ -56,7 +56,8 @@ class MainActivity : ComponentActivity(), EngineHost {
 
     override fun onUpdateRequested() = updates.check(manual = true, offlineMode = vm.state.value.settings.mode == "offline")
     override fun onEngineError(message: String) = vm.onError(message)
-    override fun onBackNotConsumed() { finish() }
+    override fun onBackNotConsumed() { if (vm.state.value.home) finish() else vm.goHome() }
+    override fun onFullscreen(on: Boolean) = vm.setFullscreen(on)
 
     override fun onDestroy() {
         if (isFinishing) engine.destroy()

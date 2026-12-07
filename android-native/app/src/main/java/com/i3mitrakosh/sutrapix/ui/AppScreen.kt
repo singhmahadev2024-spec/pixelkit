@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
@@ -38,6 +42,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Scaffold
@@ -71,7 +77,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppScreen(vm: MainViewModel, updates: UpdateViewModel, engine: Engine, onRetry: () -> Unit) {
+fun AppScreen(vm: MainViewModel, updates: UpdateViewModel, engine: Engine, onRetry: () -> Unit, onExit: () -> Unit) {
     val state by vm.state.collectAsState()
     val update by updates.state.collectAsState()
     val checkNow = { updates.check(manual = true, offlineMode = state.settings.mode == "offline") }
@@ -79,11 +85,21 @@ fun AppScreen(vm: MainViewModel, updates: UpdateViewModel, engine: Engine, onRet
     val scope = rememberCoroutineScope()
 
     // Tell the engine which module to show whenever it becomes ready or the user picks another one.
-    LaunchedEffect(state.module.id, state.ready) { if (state.ready) engine.go(state.module.id) }
+    LaunchedEffect(state.navSeq, state.ready) {
+        if (!state.ready) return@LaunchedEffect
+        val tool = state.pendingTool
+        if (tool != null) { engine.openTool(state.module.id, tool); vm.clearPending() } else engine.go(state.module.id)
+    }
+    // One side menu: when it opens inside a module, ask the engine what that module offers (tools or Biodata categories).
+    LaunchedEffect(drawer.currentValue, state.module.id, state.home) {
+        if (drawer.currentValue == DrawerValue.Open && !state.home) engine.readMenu { vm.setMenu(it) }
+    }
 
     BackHandler {
         if (state.showSettings) vm.showSettings(false)
-        else if (drawer.isOpen) scope.launch { drawer.close() } else engine.back()
+        else if (drawer.isOpen) scope.launch { drawer.close() }
+        else if (state.home) onExit()
+        else engine.back()
     }
     val openSettings = { engine.readSettings { vm.setSettings(it) }; vm.showSettings(true) }
     val change = { s: AppSettings -> vm.setSettings(s); engine.applySettings(s) }
@@ -95,6 +111,13 @@ fun AppScreen(vm: MainViewModel, updates: UpdateViewModel, engine: Engine, onRet
             ModalDrawerSheet {
                 DrawerHeader()
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    NavigationDrawerItem(
+                        icon = { Icon(Icons.Default.Home, contentDescription = null) },
+                        label = { Text("Home", fontWeight = FontWeight.SemiBold) },
+                        selected = state.home,
+                        onClick = { vm.goHome(); scope.launch { drawer.close() } },
+                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                    )
                     Modules.all.forEach { m ->
                         NavigationDrawerItem(
                             icon = { Badge(m) },
@@ -104,10 +127,39 @@ fun AppScreen(vm: MainViewModel, updates: UpdateViewModel, engine: Engine, onRet
                                     Text(m.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             },
-                            selected = m.id == state.module.id,
+                            selected = !state.home && m.id == state.module.id,
                             onClick = { vm.select(m); scope.launch { drawer.close() } },
                             modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                         )
+                    }
+                    val menu = state.menu
+                    if (!state.home && menu != null && menu.section == state.module.id) {
+                        HorizontalDivider(Modifier.padding(vertical = 8.dp, horizontal = 16.dp))
+                        Text(
+                            if (menu.kind == "bio") "Biodata categories" else state.module.title,
+                            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 28.dp, vertical = 6.dp),
+                        )
+                        if (menu.kind == "tools") {
+                            NavigationDrawerItem(
+                                label = { Text("All " + state.module.title.lowercase()) },
+                                selected = menu.groups.none { g -> g.items.any { it.selected } },
+                                onClick = { engine.pickMenu(menu.kind, ""); scope.launch { drawer.close() } },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                            )
+                        }
+                        menu.groups.forEach { g ->
+                            Text(g.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 28.dp, top = 10.dp, bottom = 2.dp))
+                            g.items.forEach { it ->
+                                NavigationDrawerItem(
+                                    label = { Text(it.label, maxLines = 2) },
+                                    badge = { if (it.count >= 0) Text(it.count.toString()) },
+                                    selected = it.selected,
+                                    onClick = { engine.pickMenu(menu.kind, it.id); scope.launch { drawer.close() } },
+                                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                )
+                            }
+                        }
                     }
                     HorizontalDivider(Modifier.padding(vertical = 8.dp, horizontal = 16.dp))
                     DrawerAction("Sign in / account", Icons.Default.Person) { scope.launch { drawer.close() }; engine.openAccount() }
@@ -118,14 +170,36 @@ fun AppScreen(vm: MainViewModel, updates: UpdateViewModel, engine: Engine, onRet
             }
         },
     ) {
+        val imeUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
+            bottomBar = {
+                if (!state.fullscreen && !imeUp) {
+                    NavigationBar {
+                        NavigationBarItem(
+                            selected = state.home, onClick = { vm.goHome() }, label = { Text("Home") },
+                            icon = { Icon(Icons.Default.Home, contentDescription = null) },
+                        )
+                        listOf("img" to "Images", "pdf" to "PDF", "bio" to "Biodata").forEach { (id, label) ->
+                            val m = Modules.byId(id)
+                            NavigationBarItem(
+                                selected = !state.home && state.module.id == id, onClick = { vm.select(m) }, label = { Text(label) },
+                                icon = { Text(m.badge, fontSize = 12.sp, fontWeight = FontWeight.Bold) },
+                            )
+                        }
+                        NavigationBarItem(
+                            selected = false, onClick = { scope.launch { drawer.open() } }, label = { Text("More") },
+                            icon = { Icon(Icons.Default.Menu, contentDescription = null) },
+                        )
+                    }
+                }
+            },
             topBar = {
-                TopAppBar(
+                if (!state.fullscreen) TopAppBar(
                     title = {
                         Column {
-                            Text(state.module.title, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            Text(state.module.blurb, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            Text(if (state.home) "Sutrapix" else state.module.title, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(if (state.home) "Image and PDF toolkit" else state.module.blurb, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
                     },
                     navigationIcon = {
@@ -133,7 +207,6 @@ fun AppScreen(vm: MainViewModel, updates: UpdateViewModel, engine: Engine, onRet
                     },
                     actions = {
                         ConnectionChip(NetMode.of(state.settings.mode)) { change(state.settings.copy(mode = it.key)) }
-                        IconButton(onClick = { engine.toggleTools() }) { Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Tools and categories") }
                         IconButton(onClick = openSettings) { Icon(Icons.Default.Settings, contentDescription = "Settings") }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -146,6 +219,13 @@ fun AppScreen(vm: MainViewModel, updates: UpdateViewModel, engine: Engine, onRet
                     factory = { ctx ->
                         engine.webView.also { v -> (v.parent as? ViewGroup)?.removeView(v) }
                     },
+                )
+                if (state.home) HomeScreen(
+                    last = vm.lastModule,
+                    online = state.settings.mode != "offline",
+                    onModule = { vm.select(it) },
+                    onTool = { m, t -> vm.openTool(m, t) },
+                    onCheckUpdates = checkNow,
                 )
                 if (!state.ready && state.error == null) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
                 state.error?.let { ErrorPanel(it, onRetry = { vm.onRetry(); onRetry() }) }

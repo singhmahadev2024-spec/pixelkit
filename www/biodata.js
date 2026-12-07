@@ -256,6 +256,13 @@
   };
   /* left sidebar: template styles and Ganesha picture groups; each entry filters the gallery */
   const STYLE_CATS = [['All templates', {}], ['Ganesha: full page', { D: '5' }], ['Ganesha: pattern', { D: '6' }], ['Ganesha + corners', { D: '7' }], ['Parchment paper', { D: '8' }], ['Zari border', { D: '9' }], ['Floral corners', { D: '10' }], ['Watercolour pink', { D: '11' }], ['Diamond corners', { D: '12' }], ['Diamond strip', { D: '13' }], ['Classic borders', { D: '0,1,2,3,4' }]];
+  /* the same categories as plain data, for the native Android menu */
+  const catData = () => { const groups = [{ title: 'Template styles', items: STYLE_CATS.map(([n, f]) => ({ label: n, f })) }, { title: 'Photo', items: [{ label: 'With photo', f: { P: '0' } }, { label: 'No photo', f: { P: '1' } }] }];
+    GANESHA.CATS.forEach(c => groups.push({ title: 'Ganesha: ' + c, items: GANESHA.PICS.filter(p => p.cat === c).map(p => ({ label: p.name, f: { G: p.id } })) })); return groups; };
+  let nativeCats = [];
+  window.pkBioCats = () => { nativeCats = []; const count = f => { const keep = flt; flt = { L: '', T: '', D: '', P: '', G: '', ...f }; const c = filtered().length; flt = keep; return c; };
+    return JSON.stringify(catData().map(g => ({ title: g.title, items: g.items.map(it => { nativeCats.push(it.f); return { id: nativeCats.length - 1, label: it.label, count: count(it.f), on: JSON.stringify(it.f) === JSON.stringify(catF) }; }) }))); };
+  window.pkBioPick = id => { const f = nativeCats[id]; if (!f) return false; catF = f; flt = { L: '', T: '', D: '', P: '', G: '', ...f }; page = 0; if (galleryEl && galleryEl.isConnected) { galleryEl.innerHTML = ''; window.renderBiodataHome(galleryEl); } window.scrollTo(0, 0); return true; };
   window.bioSidebar = function (nav, after) {
     const count = f => { const keep = flt; flt = { L: '', T: '', D: '', P: '', G: '', ...f }; const c = filtered().length; flt = keep; return c; };
     const apply = f => { catF = f; flt = { L: '', T: '', D: '', P: '', G: '', ...f }; page = 0; if (galleryEl && galleryEl.isConnected) { galleryEl.innerHTML = ''; window.renderBiodataHome(galleryEl); } after && after(); };
@@ -265,21 +272,27 @@
     GANESHA.CATS.forEach(c => { nav.append(el('h4', { textContent: 'Ganesha: ' + c })); GANESHA.PICS.filter(p => p.cat === c).forEach(p => nav.append(btn(p.name, { G: p.id }))); });
   };
   function filtered() { const out = []; for (let i = 0; i < COUNT; i++) { const t = tplOf(i); if ((flt.L === '' || t.L === +flt.L) && (flt.T === '' || t.T === +flt.T) && (flt.D === '' || String(flt.D).split(',').includes(String(t.D))) && (!flt.P || (flt.P === '0') === t.layout.photo) && (!flt.G || (ganMode({ gan: 'auto' }, t) !== 'none' && GANESHA.pickFor({ ganPic: 'auto' }, t) === flt.G))) out.push(i); } return out; }
+  let gridIO = null;
   async function renderGrid() {
     const grid = galleryEl.querySelector('#bio-grid'), pager = galleryEl.querySelector('#bio-pager'), list = filtered(), pages = Math.max(1, Math.ceil(list.length / PER)); page = Math.min(page, pages - 1); grid.innerHTML = ''; pager.innerHTML = '';
     const data = state.touched ? state : sample(); if (!data.photo) data.photoShown = '';
     const slice = list.slice(page * PER, page * PER + PER), cards = slice.map(i => { const t = tplOf(i), cv = el('canvas', { width: 300, height: Math.round(300 * PH / PW), className: 'bio-thumb' }), card = el('button', { type: 'button', className: 'bio-card', title: t.name, onclick: () => openEditor(i) }, cv, el('span', { className: 'bio-num', textContent: '#' + (i + 1) }), el('span', { className: 'bio-name', textContent: t.name })); grid.append(card); return [cv, t]; });
     pager.append(el('button', { type: 'button', className: 'ghost', textContent: '← Previous', disabled: page === 0, onclick: () => { page--; renderGrid(); window.scrollTo(0, 0); } }), el('span', { textContent: `Page ${page + 1} of ${pages} · ${list.length} templates` }), el('button', { type: 'button', className: 'ghost', textContent: 'Next →', disabled: page >= pages - 1, onclick: () => { page++; renderGrid(); window.scrollTo(0, 0); } }));
-    for (const [cv, t] of cards) { if (!cv.isConnected) return; const [pg] = await renderPages({ ...data, auto: true, photoShown: '' }, t, 300 / PW); cv.getContext('2d').drawImage(pg, 0, 0); await new Promise(r => setTimeout(r, 0)); }
+    /* draw a thumbnail only when it is about to scroll into view: 20 full renders at once made phones crawl */
+    if (gridIO) gridIO.disconnect();
+    const meta = new Map(cards), q = []; let running = false;
+    const pump = async () => { if (running) return; running = true; while (q.length) { const cv = q.shift(); if (!cv.isConnected) continue; const [pg] = await renderPages({ ...data, auto: true, photoShown: '' }, meta.get(cv), 300 / PW); cv.getContext('2d').drawImage(pg, 0, 0); await new Promise(r => setTimeout(r, 0)); } running = false; };
+    gridIO = new IntersectionObserver(es => { es.forEach(e => { if (e.isIntersecting) { gridIO.unobserve(e.target); q.push(e.target); } }); pump(); }, { rootMargin: '300px' });
+    for (const [cv] of cards) gridIO.observe(cv);
   }
 
   /* ---------- editor ---------- */
   function openEditor(i) {
     window.PK && PK.event('biodata', { detail: 'editor open #' + (i + 1) });
-    let tplIndex = i, busy = 0, timer = 0, canvasBox, closed = false; const status = el('span', { className: 'muted', style: 'margin-left:8px' });
+    let tplIndex = i, busy = 0, timer = 0, canvasBox, closed = false, dirty = false; const phone = () => matchMedia('(max-width:820px)').matches; const status = el('span', { className: 'muted', style: 'margin-left:8px' });
     const tplName = el('b'), numIn = el('input', { type: 'number', min: 1, max: COUNT, value: tplIndex + 1, style: 'width:80px', 'aria-label': 'Template number', onchange: () => go(+numIn.value - 1) });
-    const draw = async () => { const my = ++busy; try { const pages = await renderPages(state, tplOf(tplIndex), 1); if (my !== busy || closed) return; canvasBox.innerHTML = ''; pages.forEach((c, k) => { c.style.cssText = 'width:100%;height:auto;display:block;margin:0 auto 14px;box-shadow:0 2px 14px rgba(0,0,0,.25);background:#fff'; c.setAttribute('aria-label', 'Biodata preview page ' + (k + 1)); canvasBox.append(c); }); status.textContent = pages.length > 1 ? pages.length + ' pages' : ''; } catch (e) { status.textContent = 'Preview failed: ' + e.message; } };
-    const change = (touch = true) => { if (touch) { if (!state.touched) setTimeout(() => cloudAsk(() => { build(); draw(); }), 1500); state.touched = true; } clearTimeout(timer); timer = setTimeout(() => { persist(); draw(); }, 90); };
+    const draw = async () => { const my = ++busy; try { if (phone() && body.dataset.pane === 'edit') { dirty = true; return; } dirty = false; const pages = await renderPages(state, tplOf(tplIndex), phone() ? 0.7 : 1); if (my !== busy || closed) return; canvasBox.innerHTML = ''; pages.forEach((c, k) => { c.style.cssText = 'width:100%;height:auto;display:block;margin:0 auto 14px;box-shadow:0 2px 14px rgba(0,0,0,.25);background:#fff'; c.setAttribute('aria-label', 'Biodata preview page ' + (k + 1)); canvasBox.append(c); }); status.textContent = pages.length > 1 ? pages.length + ' pages' : ''; } catch (e) { status.textContent = 'Preview failed: ' + e.message; } };
+    const change = (touch = true) => { if (touch) { if (!state.touched) setTimeout(() => cloudAsk(() => { build(); draw(); }), 1500); state.touched = true; } clearTimeout(timer); timer = setTimeout(() => { persist(); draw(); }, phone() ? 260 : 90); };
     const go = n => { tplIndex = Math.max(0, Math.min(COUNT - 1, n | 0)); numIn.value = tplIndex + 1; tplName.textContent = tplOf(tplIndex).name; try { localStorage.setItem(KEY + '.tpl', tplIndex); } catch (e) { } draw(); };
     const field = (label, ctl) => el('label', { className: 'bio-row' }, el('span', { textContent: label }), ctl);
     const inp = (obj, k, type = 'text', extra = {}) => el('input', { type, value: obj[k], ...extra, oninput: e => { obj[k] = type === 'range' || type === 'number' ? +e.target.value : e.target.value; change(); } });
@@ -343,7 +356,10 @@
       el('button', { type: 'button', className: 'btn ghost', textContent: 'Save JPG', onclick: () => exportAs('jpg') }), el('button', { type: 'button', className: 'btn ghost', textContent: 'Save PNG', onclick: () => exportAs('png') }), el('button', { type: 'button', className: 'btn', textContent: 'Save PDF', onclick: () => exportAs('pdf') })];
     canvasBox = el('div', { className: 'bio-preview', 'aria-live': 'polite' });
     const nav = el('div', { className: 'bio-nav' }, el('button', { type: 'button', className: 'ghost', textContent: '←', 'aria-label': 'Previous template', onclick: () => go(tplIndex - 1) }), numIn, el('span', { textContent: '/ ' + COUNT }), el('button', { type: 'button', className: 'ghost', textContent: '→', 'aria-label': 'Next template', onclick: () => go(tplIndex + 1) }), tplName, status);
-    const body = el('div', { className: 'bio-edit' }, el('div', { className: 'bio-left' }, nav, panel), canvasBox);
+    const body = el('div', { className: 'bio-edit' }, el('div', { className: 'bio-left' }, nav, panel), canvasBox); body.dataset.pane = 'edit';
+    /* phones: one pane at a time, so the form gets the whole screen */
+    const seg = el('div', { className: 'bio-seg', role: 'tablist' }, ...[['edit', 'Edit'], ['prev', 'Preview']].map(([k, n]) => el('button', { type: 'button', role: 'tab', className: 'bio-segb' + (k === 'edit' ? ' on' : ''), textContent: n, onclick: e => { body.dataset.pane = k; seg.querySelectorAll('.bio-segb').forEach(b => b.classList.toggle('on', b === e.currentTarget)); if (k === 'prev') { draw(); } window.scrollTo(0, 0); } })));
+    body.prepend(seg);
     const m = Modal.open({ title: 'Biodata editor', sub: 'Changes appear in the preview straight away and are kept in this browser.', body, full: true, onClose: () => { closed = true; persist(); if (galleryEl && galleryEl.isConnected) renderGrid(); }, actions });
     build(); go(tplIndex);
     window.__bio = { state: () => state, go, draw, build, exportAs };

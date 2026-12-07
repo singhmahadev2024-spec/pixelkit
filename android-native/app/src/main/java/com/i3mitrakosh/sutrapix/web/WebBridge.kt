@@ -17,6 +17,7 @@ class WebBridge(
     private val onCheckUpdates: () -> Unit,
     private val openExternal: (Uri) -> Unit,
     private val backResult: (Boolean) -> Unit,
+    private val fullscreen: (Boolean) -> Unit,
 ) {
     @JavascriptInterface fun installUpdate(url: String) = onCheckUpdates()
 
@@ -34,6 +35,9 @@ class WebBridge(
     @JavascriptInterface fun backResult(consumed: Boolean) = backResult.invoke(consumed)
 
     /** The web Settings dialog's "Check now" button; the native shell does the checking. */
+    /** Full-screen editors and previews ask the native shell to hide its bars so they get the whole screen. */
+    @JavascriptInterface fun fullscreen(on: Boolean) = fullscreen.invoke(on)
+
     @JavascriptInterface fun checkUpdates() = onCheckUpdates()
 
     @JavascriptInterface fun openUrl(url: String) {

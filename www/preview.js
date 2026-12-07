@@ -9,10 +9,11 @@
       const prev = document.activeElement, back = h('div', { class: 'pk-modal' + (full ? ' full' : wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title || 'Dialog' });
       const close = h('button', { class: 'pk-x', type: 'button', 'aria-label': 'Close' }, '×');
       const box = h('div', { class: 'pk-box' }, h('div', { class: 'pk-head' }, h('div', { class: 'pk-title' }, h('b', {}, title || ''), sub ? h('small', {}, sub) : null), h('div', { class: 'pk-acts' }, actions, close)), h('div', { class: 'pk-body' }, body));
+      const chrome = on => { try { window.PKNative && PKNative.fullscreen && PKNative.fullscreen(on); } catch (e) { } }; if (full) chrome(true);
       back.append(box); document.body.append(back); document.documentElement.classList.add('pk-lock');
       let done = false; const off = window.Platform ? Platform.onBack(() => { api.close(); return true; }) : () => { };
       const key = e => { if (e.key === 'Escape') { const all = document.querySelectorAll('.pk-modal'); if (all.length && all[all.length - 1] !== back) return; e.stopPropagation(); api.close(); } };
-      const api = { el: box, body: box.querySelector('.pk-body'), close() { if (done) return; done = true; off(); document.removeEventListener('keydown', key, true); back.remove(); if (!document.querySelector('.pk-modal')) document.documentElement.classList.remove('pk-lock'); try { prev && prev.focus(); } catch { } onClose && onClose(); } };
+      const api = { el: box, body: box.querySelector('.pk-body'), close() { if (done) return; done = true; if (full) chrome(false); off(); document.removeEventListener('keydown', key, true); back.remove(); if (!document.querySelector('.pk-modal')) document.documentElement.classList.remove('pk-lock'); try { prev && prev.focus(); } catch { } onClose && onClose(); } };
       close.onclick = () => api.close(); back.addEventListener('mousedown', e => { if (e.target === back) api.close(); }); document.addEventListener('keydown', key, true);
       setTimeout(() => close.focus(), 0); return api;
     }

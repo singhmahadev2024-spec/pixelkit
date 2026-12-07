@@ -635,6 +635,13 @@ addEventListener('DOMContentLoaded', () => {
     if (s.theme) { if (s.theme === 'auto') { try { localStorage.removeItem('pk-theme'); } catch (e) { } delete document.documentElement.dataset.theme; } else { document.documentElement.dataset.theme = s.theme; try { localStorage.setItem('pk-theme', s.theme); } catch (e) { } } }
     if (s.save && window.Platform) Platform.settings.set({ saveMode: s.save }); if (typeof s.stats === 'boolean' && window.PK && PK.setConsent) PK.setConsent(s.stats); } catch (e) { } return window.pkGetSettings(); };
   window.pkSide = () => $('#sidebar').classList.toggle('open');
+  /* one menu for the native shell: the tools (or Biodata categories) of the current section, so the phone shows a single side menu */
+  window.pkMenu = () => { const sec = S.section;
+    if (sec === 'bio' && window.pkBioCats) return JSON.stringify({ section: sec, kind: 'bio', groups: JSON.parse(window.pkBioCats()) });
+    const list = TOOLS.filter(t => t.section === sec || (t.section === 'both' && (sec === 'img' || sec === 'pdf'))), groups = [];
+    [...new Set(list.map(t => t.group))].forEach(g => groups.push({ title: g, items: list.filter(t => t.group === g).map(t => ({ id: t.id, label: t.name, count: -1, on: S.tool === t })) }));
+    return JSON.stringify({ section: sec, kind: 'tools', groups }); };
+  window.pkMenuPick = (kind, id) => { if (kind === 'bio') return window.pkBioPick(+id); if (id === '') { showCatalog(); return true; } if (!TOOLS.find(t => t.id === id)) return false; selectTool(id); window.scrollTo(0, 0); return true; };
   idle(() => loadLibs('pdflib', 'pdfjs', 'jszip').then(() => idle(() => loadLibs('xlsx', 'mammoth', 'tesseract'))).catch(() => { }));
   buildSidebar(); showCatalog();
   let dip; addEventListener('beforeinstallprompt', e => { e.preventDefault(); dip = e; $('#install').hidden = false; });
