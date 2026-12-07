@@ -1,6 +1,6 @@
 {
   "name": "sutrapix",
-  "version": "2.5.1",
+  "version": "2.5.2",
   "description": "Sutrapix: offline image and PDF toolkit (web, desktop, Android)",
   "main": "desktop/main/index.js",
   "author": {

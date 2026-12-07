@@ -358,7 +358,17 @@
     const nav = el('div', { className: 'bio-nav' }, el('button', { type: 'button', className: 'ghost', textContent: '←', 'aria-label': 'Previous template', onclick: () => go(tplIndex - 1) }), numIn, el('span', { textContent: '/ ' + COUNT }), el('button', { type: 'button', className: 'ghost', textContent: '→', 'aria-label': 'Next template', onclick: () => go(tplIndex + 1) }), tplName, status);
     const body = el('div', { className: 'bio-edit' }, el('div', { className: 'bio-left' }, nav, panel), canvasBox); body.dataset.pane = 'edit';
     /* phones: one pane at a time, so the form gets the whole screen */
-    const seg = el('div', { className: 'bio-seg', role: 'tablist' }, ...[['edit', 'Edit'], ['prev', 'Preview']].map(([k, n]) => el('button', { type: 'button', role: 'tab', className: 'bio-segb' + (k === 'edit' ? ' on' : ''), textContent: n, onclick: e => { body.dataset.pane = k; seg.querySelectorAll('.bio-segb').forEach(b => b.classList.toggle('on', b === e.currentTarget)); if (k === 'prev') { draw(); } window.scrollTo(0, 0); } })));
+    /* bottom action bar with icons: Edit, Preview, Add part, Save, Done */
+    const ic = d => { const n = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); n.setAttribute('viewBox', '0 0 24 24'); n.setAttribute('width', '22'); n.setAttribute('height', '22'); n.setAttribute('fill', 'none'); n.setAttribute('stroke', 'currentColor'); n.setAttribute('stroke-width', '2'); n.setAttribute('stroke-linecap', 'round'); n.setAttribute('stroke-linejoin', 'round'); const pa = document.createElementNS('http://www.w3.org/2000/svg', 'path'); pa.setAttribute('d', d); n.append(pa); return n; };
+    const ICONS = { edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z', prev: 'M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12zM12 9a3 3 0 100 6 3 3 0 000-6z', add: 'M12 5v14M5 12h14', save: 'M12 3v12M7 10l5 5 5-5M5 21h14', done: 'M5 12l5 5 9-10' };
+    const sheet = el('div', { className: 'bio-sheet', hidden: true }, ...[['jpg', 'Save as JPG'], ['png', 'Save as PNG'], ['pdf', 'Save as PDF']].map(([k, n]) => el('button', { type: 'button', textContent: n, onclick: () => { sheet.hidden = true; exportAs(k); } })));
+    const setPane = k => { body.dataset.pane = k; seg.querySelectorAll('[data-pane]').forEach(b => b.classList.toggle('on', b.dataset.pane === k)); if (k === 'prev') draw(); window.scrollTo(0, 0); };
+    const abtn = (key, label, onclick) => { const b = el('button', { type: 'button', className: 'bio-segb', 'aria-label': label, onclick }, ic(ICONS[key]), el('span', { textContent: label })); if (key === 'edit' || key === 'prev') { b.dataset.pane = key; b.setAttribute('role', 'tab'); if (key === 'edit') b.classList.add('on'); } return b; };
+    const seg = el('div', { className: 'bio-seg', role: 'tablist' }, sheet,
+      abtn('edit', 'Edit', () => setPane('edit')), abtn('prev', 'Preview', () => setPane('prev')),
+      abtn('add', 'Add part', () => { partTab = state.sections.length + 2; build(); setPane('edit'); }),
+      abtn('save', 'Save', () => { sheet.hidden = !sheet.hidden; }),
+      abtn('done', 'Done', () => { persist(); m.close(); }));
     body.prepend(seg);
     const m = Modal.open({ title: 'Biodata editor', sub: 'Changes appear in the preview straight away and are kept in this browser.', body, full: true, onClose: () => { closed = true; persist(); if (galleryEl && galleryEl.isConnected) renderGrid(); }, actions });
     /* phones: file actions live behind one "..." button so the header is a single slim row */

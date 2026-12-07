@@ -106,7 +106,7 @@ fun AppScreen(vm: MainViewModel, updates: UpdateViewModel, engine: Engine, onRet
 
     ModalNavigationDrawer(
         drawerState = drawer,
-        gesturesEnabled = drawer.isOpen || true,
+        gesturesEnabled = drawer.isOpen,
         drawerContent = {
             ModalDrawerSheet {
                 DrawerHeader()
