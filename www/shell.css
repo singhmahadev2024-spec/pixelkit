@@ -123,3 +123,32 @@ html[data-native] .modal-body,html[data-native] .modal-card{padding-left:10px;pa
   .pk-modal.full .pk-x{order:2}
   .pk-modal.full .pk-acts .btn{order:3;flex:1 1 auto;padding:4px 10px;font-size:12.5px;min-height:34px;white-space:nowrap}
 }
+
+/* Biodata editor on phones, second pass: app-like and compact */
+.pk-more{display:none}
+@media(max-width:820px){
+  .pk-more{display:block;order:2;background:none;border:0;font-size:24px;line-height:1;width:40px;height:40px;border-radius:50%;color:var(--mut);cursor:pointer}
+  .pk-modal.full .pk-head:not(.show-acts) .pk-acts .btn{display:none}
+  .pk-modal.full .pk-head{min-height:44px;align-items:center}
+  .pk-modal.full .pk-head .pk-acts .btn{order:4}
+  .bio-edit{gap:0}
+  .bio-seg{position:sticky;bottom:0;top:auto;order:9;margin:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);z-index:6}
+  .bio-segb{min-height:40px}
+  .bio-edit{display:flex;flex-direction:column;min-height:100%}
+  .bio-left,.bio-preview{flex:1}
+  .bio-left{padding:0 10px}
+  .bio-nav{flex-wrap:nowrap;margin:0;padding:4px 0;gap:6px}
+  .bio-nav input{width:64px;min-height:36px}
+  .bio-tplname,.bio-nav>span:last-child{display:none}
+  .bio-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -10px 6px;padding:2px 10px;top:40px}
+  .bio-tab{flex:0 0 auto;white-space:nowrap;min-height:36px}
+  .bio-panel details{margin-bottom:6px}
+  .bio-preview{padding:8px;border-radius:0}
+}
+@media(max-width:820px){
+  .bio-edit{align-items:stretch}
+  .bio-left{min-width:0;box-sizing:border-box;width:100%}
+  .bio-panel,.bio-panel details,.bio-panel .bio-row{max-width:100%;box-sizing:border-box}
+  .bio-panel input:not([type=checkbox]):not([type=range]),.bio-panel select,.bio-panel textarea{max-width:100%;min-width:0;box-sizing:border-box}
+  .bio-row{flex-wrap:wrap}
+}

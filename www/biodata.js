@@ -290,7 +290,7 @@
   function openEditor(i) {
     window.PK && PK.event('biodata', { detail: 'editor open #' + (i + 1) });
     let tplIndex = i, busy = 0, timer = 0, canvasBox, closed = false, dirty = false; const phone = () => matchMedia('(max-width:820px)').matches; const status = el('span', { className: 'muted', style: 'margin-left:8px' });
-    const tplName = el('b'), numIn = el('input', { type: 'number', min: 1, max: COUNT, value: tplIndex + 1, style: 'width:80px', 'aria-label': 'Template number', onchange: () => go(+numIn.value - 1) });
+    const tplName = el('b', { className: 'bio-tplname' }), numIn = el('input', { type: 'number', min: 1, max: COUNT, value: tplIndex + 1, style: 'width:80px', 'aria-label': 'Template number', onchange: () => go(+numIn.value - 1) });
     const draw = async () => { const my = ++busy; try { if (phone() && body.dataset.pane === 'edit') { dirty = true; return; } dirty = false; const pages = await renderPages(state, tplOf(tplIndex), phone() ? 0.7 : 1); if (my !== busy || closed) return; canvasBox.innerHTML = ''; pages.forEach((c, k) => { c.style.cssText = 'width:100%;height:auto;display:block;margin:0 auto 14px;box-shadow:0 2px 14px rgba(0,0,0,.25);background:#fff'; c.setAttribute('aria-label', 'Biodata preview page ' + (k + 1)); canvasBox.append(c); }); status.textContent = pages.length > 1 ? pages.length + ' pages' : ''; } catch (e) { status.textContent = 'Preview failed: ' + e.message; } };
     const change = (touch = true) => { if (touch) { if (!state.touched) setTimeout(() => cloudAsk(() => { build(); draw(); }), 1500); state.touched = true; } clearTimeout(timer); timer = setTimeout(() => { persist(); draw(); }, phone() ? 260 : 90); };
     const go = n => { tplIndex = Math.max(0, Math.min(COUNT - 1, n | 0)); numIn.value = tplIndex + 1; tplName.textContent = tplOf(tplIndex).name; try { localStorage.setItem(KEY + '.tpl', tplIndex); } catch (e) { } draw(); };
@@ -361,6 +361,9 @@
     const seg = el('div', { className: 'bio-seg', role: 'tablist' }, ...[['edit', 'Edit'], ['prev', 'Preview']].map(([k, n]) => el('button', { type: 'button', role: 'tab', className: 'bio-segb' + (k === 'edit' ? ' on' : ''), textContent: n, onclick: e => { body.dataset.pane = k; seg.querySelectorAll('.bio-segb').forEach(b => b.classList.toggle('on', b === e.currentTarget)); if (k === 'prev') { draw(); } window.scrollTo(0, 0); } })));
     body.prepend(seg);
     const m = Modal.open({ title: 'Biodata editor', sub: 'Changes appear in the preview straight away and are kept in this browser.', body, full: true, onClose: () => { closed = true; persist(); if (galleryEl && galleryEl.isConnected) renderGrid(); }, actions });
+    /* phones: file actions live behind one "..." button so the header is a single slim row */
+    const head = m.el.querySelector('.pk-head');
+    if (head) { const more = el('button', { type: 'button', className: 'pk-more', textContent: '\u22EF', title: 'Save, backup and more', 'aria-label': 'Save, backup and more', onclick: () => head.classList.toggle('show-acts') }); head.querySelector('.pk-x').before(more); }
     build(); go(tplIndex);
     window.__bio = { state: () => state, go, draw, build, exportAs };
   }
