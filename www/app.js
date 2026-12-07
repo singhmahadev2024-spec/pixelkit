@@ -367,6 +367,7 @@ function buildSidebar() {
   const q = ($('#search').value || '').trim().toLowerCase();
   nav.append(el('button', { className: 'nav-btn' + (!S.tool ? ' on' : ''), id: 'nav-all', textContent: 'All ' + ({ img: 'image', pdf: 'PDF', more: 'quick', suite: 'PDF suite', studio: 'Studio', bgs: 'background', bio: 'biodata' }[S.section]) + ' tools', onclick: showCatalog }));
   { const sq = $('#search'); if (sq) sq.style.display = S.section === 'bio' ? 'none' : ''; }
+  { const cs = $('#catsearch'); if (cs) { cs.dataset.off = S.section === 'bio' ? '1' : ''; if (cs.value !== ($('#search').value || '')) cs.value = $('#search').value || ''; } }
   if (S.section === 'bio' && window.bioSidebar && window.GANESHA) { nav.textContent = ''; window.bioSidebar(nav, () => { buildSidebar(); $('#sidebar').classList.remove('open'); }); return; }
   const list = TOOLS.filter(t => (t.section === S.section || (t.section === 'both' && (S.section === 'img' || S.section === 'pdf'))) && (!q || (t.name + ' ' + t.desc).toLowerCase().includes(q)));
   const ORDER = ['Resize to a size', 'Compress to a file size', 'Passport & ID photos', 'Exam photos & signatures', 'Signature makers', 'Effects', 'Retouch & blur', 'DPI & quality', 'Combine & layout', 'Compress & Resize', 'Size', 'Merge & Split', 'Organize', 'Photo', 'Edit', 'Edit, Sign & Fill', 'Stamp & Number', 'Convert from PDF', 'Convert to PDF', 'Convert', 'Shipping labels', ...(typeof SUITE_ORDER !== 'undefined' ? SUITE_ORDER : [])];
@@ -627,6 +628,9 @@ addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.tab').forEach(b => b.onclick = () => setSection(b.dataset.sec));
   $('#search').oninput = () => { buildSidebar(); if (!$('#catalog').hidden) renderCatalog(); };
   $('#back').onclick = showCatalog;
+  /* phones have no sidebar: a search box on the page itself, and a way back to the top of long lists */
+  $('#catsearch').oninput = e => { $('#search').value = e.target.value; $('#search').dispatchEvent(new Event('input')); };
+  { const up = $('#totop'); let tick = 0; addEventListener('scroll', () => { if (tick) return; tick = requestAnimationFrame(() => { tick = 0; up.hidden = scrollY < 700; }); }, { passive: true }); up.onclick = () => scrollTo({ top: 0, behavior: 'smooth' }); }
   window.pkGo = sec => { const ok = ['img', 'pdf', 'more', 'suite', 'studio', 'bgs', 'bio'].includes(sec); if (ok) setSection(sec); return ok; };
   /* settings mirror for the native Android shell: it reads and writes the same switches as the web Settings dialog */
   window.pkGetSettings = () => { const g = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }; let save = 'folder'; try { save = JSON.parse(g('pk-settings') || '{}').saveMode || 'folder'; } catch (e) { }

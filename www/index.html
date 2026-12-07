@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#FCF7EC">
+<meta name="description" content="Sutrapix: free image and PDF tools that run on your device. Compress to exact KB, resize, passport photos, merge and sign PDFs, remove backgrounds and make biodata. Nothing is uploaded.">
+<meta property="og:title" content="Sutrapix: Image &amp; PDF Toolkit">
+<meta property="og:description" content="Image and PDF tools that work offline. Your files never leave your device.">
+<meta property="og:type" content="website">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>Sutrapix: Image & PDF Toolkit</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -27,6 +32,7 @@
 <div class="layout">
   <aside id="sidebar"><input id="search" type="search" placeholder="Search tools" aria-label="Search tools"><nav id="nav"></nav></aside>
   <main>
+    <input id="catsearch" type="search" placeholder="Search all tools" aria-label="Search tools" autocomplete="off">
     <section id="catalog" class="catalog" hidden></section>
     <div id="toolview">
     <button id="back" type="button" class="linkbtn backlink" hidden>← All quick tools</button>
@@ -89,5 +95,6 @@
 <script src="preview.js"></script>
 <script src="shell.js"></script>
 <script src="update.js"></script>
+<button id="totop" type="button" aria-label="Back to top" hidden>↑</button>
 </body>
 </html>
