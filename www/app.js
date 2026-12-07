@@ -358,6 +358,37 @@ const TOOLS = [
       const dpi = f.type === 'image/jpeg' ? Lib.jpegGetDpi(new Uint8Array(await f.arrayBuffer())) : null;
       return `${c.width} x ${c.height} px  |  ${Lib.fmtSize(f.size)}  |  ${f.type || 'unknown'}  |  DPI: ${dpi || 'not stored'}  |  ${(c.width / c.height).toFixed(3)}:1  |  ${(c.width * c.height / 1e6).toFixed(2)} MP`;
     }
+  },
+  {
+    id: 'circle', group: 'Edit', name: 'Circle / rounded crop', desc: 'Cut the picture into a circle or give it rounded corners (transparent PNG).',
+    fields: [{ k: 'shape', label: 'Shape', type: 'select', def: 'circle', options: [['circle', 'Circle'], ['round', 'Rounded corners']] },
+      { k: 'rad', label: 'Corner roundness (%)', type: 'number', def: 20, min: 1, max: 50, hide: o => o.shape !== 'round' }, ...outFields('png')],
+    async one(c, o) {
+      const side = o.shape === 'circle' ? Math.min(c.width, c.height) : 0, w = side || c.width, h = side || c.height, out = mk(w, h), x = out.getContext('2d');
+      const r = o.shape === 'circle' ? w / 2 : Math.min(w, h) * Math.min(50, Math.max(1, +o.rad || 20)) / 100;
+      x.beginPath(); x.moveTo(r, 0); x.arcTo(w, 0, w, h, r); x.arcTo(w, h, 0, h, r); x.arcTo(0, h, 0, 0, r); x.arcTo(0, 0, w, 0, r); x.closePath(); x.clip();
+      x.drawImage(c, (w - c.width) / 2, (h - c.height) / 2);
+      return out;
+    }
+  },
+  {
+    id: 'palette', group: 'Convert', name: 'Colour palette from image', desc: 'Find the main colours of a picture, with their HEX codes.',
+    fields: [{ k: 'n', label: 'How many colours', type: 'number', def: 6, min: 2, max: 12 }],
+    async info(c, o) {
+      const s = resample(c, Math.min(64, c.width), Math.min(64, c.height)), d = s.getContext('2d').getImageData(0, 0, s.width, s.height).data, bins = new Map();
+      for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) continue; const k = ((d[i] >> 5) << 6) | ((d[i + 1] >> 5) << 3) | (d[i + 2] >> 5), b = bins.get(k) || [0, 0, 0, 0]; b[0]++; b[1] += d[i]; b[2] += d[i + 1]; b[3] += d[i + 2]; bins.set(k, b); }
+      const tot = [...bins.values()].reduce((a, b) => a + b[0], 0) || 1, hex = v => Math.round(v).toString(16).padStart(2, '0');
+      return [...bins.values()].sort((a, b) => b[0] - a[0]).slice(0, Math.max(2, Math.min(12, +o.n || 6))).map(b => `#${hex(b[1] / b[0])}${hex(b[2] / b[0])}${hex(b[3] / b[0])}  (${Math.round(b[0] * 100 / tot)}%)`).join('\n');
+    }
+  },
+  {
+    id: 'base64', group: 'Convert', name: 'Image to Base64', desc: 'Turn an image into a Base64 text string for web pages and apps.',
+    fields: [],
+    async info(c, o, f) {
+      const buf = new Uint8Array(await f.arrayBuffer()); let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+      const b = btoa(bin), uri = `data:${f.type || 'application/octet-stream'};base64,${b}`;
+      return uri.length > 60000 ? uri.slice(0, 60000) + '\n... (shortened; the picture is large. Use a smaller image for the whole string)' : uri;
+    }
   }
 ];
 
