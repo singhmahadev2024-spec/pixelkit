@@ -15,10 +15,15 @@
     try {
       const files = [];
       for (const f of list) {
-        const r = await fetch(f.url);
-        if (!r.ok) throw new Error('read failed (' + r.status + ')');
-        const b = await r.blob();
-        files.push(new File([b], f.name || 'file', { type: f.type || b.type || '' }));
+        const parts = []; let off = 0;
+        while (off < f.size) {
+          const b64 = NAT.pickedChunk(f.file, off, 1048576);
+          if (!b64) throw new Error('could not read ' + f.name);
+          const bin = atob(b64), u = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+          parts.push(u); off += u.length;
+        }
+        files.push(new File(parts, f.name || 'file', { type: f.type || '' }));
       }
       const dt = new DataTransfer();
       files.forEach(f => dt.items.add(f));

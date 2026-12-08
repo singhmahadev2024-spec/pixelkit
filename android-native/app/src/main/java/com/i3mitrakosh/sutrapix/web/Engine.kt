@@ -103,12 +103,19 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
                         activity.contentResolver.openInputStream(u)!!.use { inp -> f.outputStream().use { o -> inp.copyTo(o) } }
                         size = f.length()
                         val type = activity.contentResolver.getType(u) ?: ""
-                        arr.put(org.json.JSONObject().put("url", "https://$DOMAIN/picked/" + f.name).put("name", name).put("type", type).put("size", size))
+                        arr.put(org.json.JSONObject().put("file", f.name).put("name", name).put("type", type).put("size", size))
                     }
                     pickDone(id, arr.toString(), null)
                 } catch (e: Throwable) { pickDone(id, null, e.message ?: "Could not read the file") }
             }.start()
         }
+
+    private val notifPerm = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    fun askNotifications() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            runCatching { notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS) }
+    }
 
     private fun pickDone(id: String, json: String?, err: String?) {
         val js = "window.PKPicked&&window.PKPicked(" + org.json.JSONObject.quote(id) + "," + (json ?: "null") + "," + (if (err == null) "null" else org.json.JSONObject.quote(err)) + ")"
@@ -116,6 +123,7 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
     }
 
     private fun startPick(accept: String, multiple: Boolean, id: String) {
+        askNotifications()
         val types = accept.split(',').map { it.trim() }.filter { it.contains('/') }.ifEmpty { listOf("*/*") }
         val i = Intent(Intent.ACTION_GET_CONTENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -135,11 +143,11 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
         backResult = { consumed -> activity.runOnUiThread { if (!consumed) host.onBackNotConsumed() } },
         fullscreen = { on -> activity.runOnUiThread { host.onFullscreen(on) } },
         pickFiles = { accept, multiple, id -> activity.runOnUiThread { startPick(accept, multiple, id) } },
+        pickedDir = pickedDir,
     )
     private val loader = WebViewAssetLoader.Builder()
         .setDomain(DOMAIN)
         .addPathHandler("/app/", WebAssets(activity))
-        .addPathHandler("/picked/", WebViewAssetLoader.InternalStoragePathHandler(activity, pickedDir))
         .build()
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")

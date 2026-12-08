@@ -19,6 +19,7 @@ class WebBridge(
     private val backResult: (Boolean) -> Unit,
     private val fullscreen: (Boolean) -> Unit,
     private val pickFiles: (String, Boolean, String) -> Unit = { _, _, _ -> },
+    private val pickedDir: java.io.File? = null,
 ) {
     @JavascriptInterface fun installUpdate(url: String) = onCheckUpdates()
 
@@ -41,6 +42,19 @@ class WebBridge(
 
     /** Opens the system file picker without going through the WebView chooser; result arrives via window.PKPicked. */
     @JavascriptInterface fun pickFiles(accept: String, multiple: Boolean, requestId: String) = pickFiles.invoke(accept, multiple, requestId)
+
+    /** Reads a slice (base64) of a file the picker copied into the app's cache. */
+    @JavascriptInterface fun pickedChunk(name: String, offset: Double, len: Int): String {
+        val d = pickedDir ?: return ""
+        val f = java.io.File(d, java.io.File(name).name)
+        if (!f.isFile) return ""
+        java.io.RandomAccessFile(f, "r").use { r ->
+            r.seek(offset.toLong())
+            val buf = ByteArray(minOf(len, 1_500_000))
+            val n = r.read(buf)
+            return if (n <= 0) "" else Base64.encodeToString(buf, 0, n, Base64.NO_WRAP)
+        }
+    }
 
     @JavascriptInterface fun checkUpdates() = onCheckUpdates()
 

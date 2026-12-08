@@ -74,7 +74,24 @@ class FileSaver(private val context: Context, private val launchShare: (Intent) 
         resolver.openOutputStream(uri)?.use { o -> file.inputStream().use { it.copyTo(o) } }
             ?: return SaveResult(false, error = "Could not write the file")
         resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+        notifySaved(uri, "Downloads/Sutrapix")
         return SaveResult(true, where = "Downloads/Sutrapix", uri = uri.toString())
+    }
+
+    /** Posts a normal Android notification ("Saved to Downloads/Sutrapix") that opens the file when tapped. */
+    private fun notifySaved(uri: Uri, where: String) {
+        runCatching {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(android.app.NotificationChannel("saved", "Saved files", android.app.NotificationManager.IMPORTANCE_DEFAULT))
+            val open = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            val pi = android.app.PendingIntent.getActivity(context, (System.currentTimeMillis() and 0xffffff).toInt(), open, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+            val n = androidx.core.app.NotificationCompat.Builder(context, "saved")
+                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setContentTitle("Saved: " + name)
+                .setContentText("In " + where + " - tap to open")
+                .setContentIntent(pi).setAutoCancel(true).build()
+            nm.notify((System.currentTimeMillis() and 0x7ffffff).toInt(), n)
+        }
     }
 
     private fun share(file: File): SaveResult {
