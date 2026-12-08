@@ -11,6 +11,7 @@ data class AppModule(
 object Modules {
     val all: List<AppModule> = listOf(
         AppModule("img", "Image tools", "Compress, resize, crop, convert, passport photos", "IM"),
+        AppModule("cam", "Camera", "Take photos, then use them in any tool", "CM"),
         AppModule("pdf", "PDF tools", "Merge, split, compress, protect, convert", "PD"),
         AppModule("more", "Quick tools", "One-tap helpers for forms and exams", "QK"),
         AppModule("studio", "Image Studio", "Edit, retouch, collage and draw", "ST"),

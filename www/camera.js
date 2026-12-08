@@ -26,7 +26,7 @@
     if (!supported()) return fallback();
     return new Promise(resolve => {
       const shots = []; let stream = null, facing = opts.facing || 'user', timer = 0, shot = null, done = false, count = 0, guide = !!opts.guide;
-      const root = h('div', 'pk-cam'); root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Camera');
+      const inline = !!opts.container; const root = h('div', 'pk-cam' + (inline ? ' inline' : '')); root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Camera');
       const video = h('video', 'pk-cam-v'); video.setAttribute('playsinline', ''); video.muted = true; video.autoplay = true;
       const still = h('img', 'pk-cam-still'); still.hidden = true; still.alt = 'Photo taken';
       const oval = h('div', 'pk-cam-oval'); oval.hidden = !guide;
@@ -39,13 +39,12 @@
       const bShot = mk('', 'Take photo', () => snap(), 'pk-cam-shutter');
       const bRetake = mk('Retake', 'Retake', () => { shot = null; still.hidden = true; video.hidden = false; oval.hidden = !guide; swap(); }), bUse = mk('Use photo', 'Use this photo', () => finish(shot), 'pk-cam-use');
       top.append(bClose, h('span', 'pk-cam-title', opts.title || 'Take a photo'), bFlip);
-      const bDone = mk('Done (0)', 'Finish', () => finish(null), 'pk-cam-use'); const strip = h('div', 'pk-cam-strip'); const live = h('div', 'pk-cam-row'); live.append(bGuide, bShot, bTimer); if (opts.multi) { live.append(bDone); bar.prepend(strip); }
+      const bDone = mk('Done (0)', 'Finish', () => finish(null), 'pk-cam-use'); const strip = h('div', 'pk-cam-strip'); const live = h('div', 'pk-cam-row'); live.append(bGuide, bShot, bTimer); if (opts.multi && !inline) { live.append(bDone); bar.prepend(strip); }
       const review = h('div', 'pk-cam-row'); review.append(bRetake, bUse); review.hidden = true;
       const swap = () => { live.hidden = !!shot; review.hidden = !shot; };
       bar.append(live, review);
       const stage = h('div', 'pk-cam-stage'); stage.append(video, still, oval, big);
-      root.append(top, stage, bar); document.body.append(root); document.body.classList.add('pk-cam-open');
-      try { if (window.PKNative && PKNative.fullscreen) PKNative.fullscreen(true); } catch (e) { }
+      root.append(top, stage, bar); (inline ? opts.container : document.body).append(root); if (!inline) { document.body.classList.add('pk-cam-open'); try { if (window.PKNative && PKNative.fullscreen) PKNative.fullscreen(true); } catch (e) { } }
 
       async function start() {
         stop();
@@ -67,18 +66,19 @@
         const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .95));
         if (!blob) { if (window.PKNotify) PKNotify.fail('Could not take the photo', 'The picture could not be created. Try again.'); return; }
         shot = new File([blob], opts.multi ? stamp().replace('.jpg', '_' + (shots.length + 1) + '.jpg') : (opts.name || stamp()), { type: 'image/jpeg' });
-        if (opts.multi) { shots.push(shot); const t = h('img', 'pk-cam-thumb'); t.src = URL.createObjectURL(blob); t.alt = 'Photo ' + shots.length; strip.append(t); strip.scrollLeft = strip.scrollWidth; bDone.textContent = 'Done (' + shots.length + ')'; stage.classList.add('flash'); setTimeout(() => stage.classList.remove('flash'), 120); shot = null; return; }
+        if (opts.multi) { shots.push(shot); if (opts.onShot) opts.onShot(shot); const t = h('img', 'pk-cam-thumb'); t.src = URL.createObjectURL(blob); t.alt = 'Photo ' + shots.length; strip.append(t); strip.scrollLeft = strip.scrollWidth; bDone.textContent = 'Done (' + shots.length + ')'; stage.classList.add('flash'); setTimeout(() => stage.classList.remove('flash'), 120); shot = null; return; }
         still.src = URL.createObjectURL(blob); still.classList.toggle('mirror', facing === 'user'); still.hidden = false; video.hidden = true; oval.hidden = true; swap();
       }
       function finish(file) {
-        if (done) return; done = true; stop(); document.removeEventListener('keydown', key); root.remove(); document.body.classList.remove('pk-cam-open');
-        try { if (window.PKNative && PKNative.fullscreen) PKNative.fullscreen(false); } catch (e) { }
+        if (done) return; done = true; stop(); document.removeEventListener('keydown', key); root.remove(); if (!inline) { document.body.classList.remove('pk-cam-open'); try { if (window.PKNative && PKNative.fullscreen) PKNative.fullscreen(false); } catch (e) { } }
+        if (opts.onClose) opts.onClose();
         if (still.src) setTimeout(() => URL.revokeObjectURL(still.src), 2000);
         resolve(opts.multi ? shots.slice() : (file || null));
       }
       const key = e => { if (e.key === 'Escape') finish(null); else if (e.key === ' ' && !shot) { e.preventDefault(); snap(); } };
-      document.addEventListener('keydown', key);
+      if (!inline) document.addEventListener('keydown', key);
       start();
+      if (opts.handle) opts.handle.stop = () => finish(null);
     });
   }
   window.PKCamera = { open, supported };

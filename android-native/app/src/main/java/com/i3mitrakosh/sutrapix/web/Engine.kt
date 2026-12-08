@@ -59,6 +59,19 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
             if (r != null) { if (granted) r.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else r.deny() }
         }
 
+    /** One picker for images, PDFs and documents. Unknown extensions are dropped and the rest become MIME types. */
+    private fun pickerIntent(params: WebChromeClient.FileChooserParams): Intent {
+        val mimes = params.acceptTypes.flatMap { it.split(",") }.map { it.trim() }.filter { it.isNotEmpty() }
+            .mapNotNull { t -> if (t.startsWith(".")) android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(t.removePrefix(".").lowercase()) else t }
+            .distinct()
+        return Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = if (mimes.size == 1) mimes[0] else "*/*"
+            if (mimes.size > 1) putExtra(Intent.EXTRA_MIME_TYPES, mimes.toTypedArray())
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE)
+        }
+    }
+
     private val saver = FileSaver(activity) { intent -> activity.runOnUiThread { runCatching { activity.startActivity(intent) } } }
     private val bridge = WebBridge(
         saver,
@@ -82,7 +95,7 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
             domStorageEnabled = true
             databaseEnabled = true
             allowFileAccess = false
-            allowContentAccess = false
+            allowContentAccess = true   // the file chooser hands back content:// addresses; the page must be allowed to read them
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             setSupportZoom(false)
             builtInZoomControls = false
@@ -112,7 +125,7 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
             override fun onShowFileChooser(w: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                 chooserCallback?.onReceiveValue(null)
                 chooserCallback = cb
-                return try { chooser.launch(params.createIntent()); true }
+                return try { chooser.launch(pickerIntent(params)); true }
                 catch (e: ActivityNotFoundException) { chooserCallback = null; false }
             }
             override fun onPermissionRequest(request: PermissionRequest) {
