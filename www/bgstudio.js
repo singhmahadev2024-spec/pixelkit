@@ -144,5 +144,95 @@
   add({ id: 'bs-touchup', group: G.FN, name: 'Manual Touch-up Brush', desc: 'Remove the background automatically, then fix the edges by hand: erase what is left, restore what was lost.', cta: 'Open editor', fields: [{ k: 'method', label: 'Start from', type: 'select', def: 'person', options: [...BG_METHODS, ['none', 'The picture as it is (already transparent)']] }, tol(), pngOut],
     async run(files, o, prog) { const outs = []; for (const f of files) { let c = await loadCanvas(f); const k = Math.min(1, 1600 / Math.max(c.width, c.height)); if (k < 1) c = resample(c, Math.round(c.width * k), Math.round(c.height * k)); const cut = o.method === 'none' ? clone(c) : await cutOut(c, { ...o, edge: -1, soft: 1.2, clean: true }), r = await touchUp(c, cut, f.name); if (!r) continue; const blob = await encA(r, o); outs.push({ blob, name: f.name.replace(/\.[^.]+$/, '') + '_touchup.' + extOf(blob), before: f.size, w: r.width, h: r.height }); } return outs; } });
 
+
+  /* ---- 5. Background library, touch-up and camera sheets ---- */
+  const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const LIB = {
+    'white': ['White', 'solid', '#ffffff'], 'cream': ['Cream', 'solid', '#f6efe0'], 'lblue': ['Light blue (ID photos)', 'solid', '#bcd7f2'], 'red': ['Red (ID photos)', 'solid', '#c0392b'], 'grey': ['Light grey', 'solid', '#d9d9d9'],
+    'sunrise': ['Sunrise', 'grad', '#ffd194', '#ff7e5f'], 'ocean': ['Ocean', 'grad', '#a1c4fd', '#2b6cb0'], 'rose': ['Rose', 'grad', '#fbc2eb', '#c2185b'], 'forest': ['Forest', 'grad', '#a8e063', '#1f6f43'], 'royal': ['Royal purple', 'grad', '#4c1d95', '#1e1b4b'],
+    'studio': ['Studio spotlight', 'studio'], 'curtain': ['Wedding stage curtain', 'curtain'], 'mandap': ['Mandap gold', 'mandap'], 'bokeh': ['Night lights (bokeh)', 'bokeh'], 'sky': ['Blue sky and clouds', 'sky'], 'garden': ['Garden blur', 'garden'], 'marble': ['White marble', 'marble'],
+  };
+  const makeBg = (id, W, H) => {
+    const d = LIB[id] || LIB.white, out = mk(W, H), x = c2(out), R = rng(id.length * 9973 + 7), m = Math.max(W, H);
+    const lin = (a, b) => { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, W, H); };
+    const rad = (cx, cy, r, stops) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); stops.forEach(([p, c]) => g.addColorStop(p, c)); x.fillStyle = g; x.fillRect(0, 0, W, H); };
+    const blobs = (n, cols, rMin, rMax, al) => { for (let i = 0; i < n; i++) { const r = m * (rMin + R() * (rMax - rMin)), cx = R() * W, cy = R() * H, g = x.createRadialGradient(cx, cy, 0, cx, cy, r), col = cols[(R() * cols.length) | 0]; g.addColorStop(0, col + al); g.addColorStop(1, col + '00'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); } };
+    if (d[1] === 'solid') { x.fillStyle = d[2]; x.fillRect(0, 0, W, H); }
+    else if (d[1] === 'grad') lin(d[2], d[3]);
+    else if (d[1] === 'studio') { x.fillStyle = '#9aa3ad'; x.fillRect(0, 0, W, H); rad(W / 2, H * .4, m * .8, [[0, '#f4f6f8'], [1, '#6b7480']]); }
+    else if (d[1] === 'curtain') { x.fillStyle = '#6d0f1a'; x.fillRect(0, 0, W, H); const n = Math.max(8, Math.round(W / (m / 14))); for (let i = 0; i < n; i++) { const X = i * W / n, g = x.createLinearGradient(X, 0, X + W / n, 0); g.addColorStop(0, 'rgba(0,0,0,.45)'); g.addColorStop(.5, 'rgba(255,200,120,.22)'); g.addColorStop(1, 'rgba(0,0,0,.45)'); x.fillStyle = g; x.fillRect(X, 0, W / n, H); } rad(W / 2, 0, m * .9, [[0, 'rgba(255,215,130,.45)'], [1, 'rgba(255,215,130,0)']]); }
+    else if (d[1] === 'mandap') { rad(W / 2, H * .45, m * .85, [[0, '#ffe9a8'], [.6, '#f2a93b'], [1, '#a8501a']]); blobs(40, ['#ffd24a', '#ff8a00', '#e53935'], .01, .03, 'cc'); }
+    else if (d[1] === 'bokeh') { lin('#0b1026', '#251c47'); blobs(30, ['#ffd27a', '#ff8fb1', '#8ec5ff', '#ffffff'], .02, .07, '88'); }
+    else if (d[1] === 'sky') { lin('#4a90d9', '#cfe8ff'); blobs(14, ['#ffffff'], .05, .13, 'cc'); }
+    else if (d[1] === 'garden') { lin('#2e7d32', '#a5d6a7'); blobs(26, ['#c6ff7a', '#1b5e20', '#ffffff', '#f48fb1'], .03, .09, '77'); }
+    else if (d[1] === 'marble') { x.fillStyle = '#f2f2f2'; x.fillRect(0, 0, W, H); x.lineCap = 'round'; for (let i = 0; i < 14; i++) { x.strokeStyle = `rgba(110,110,125,${.08 + R() * .12})`; x.lineWidth = m / 400 + R() * m / 250; x.beginPath(); let px = R() * W, py = 0; x.moveTo(px, py); while (py < H) { px += (R() - .5) * m * .12; py += m * .06; x.lineTo(px, py); } x.stroke(); } }
+    return out;
+  };
+  add({ id: 'bs-library', group: G.CH, name: 'Background Library', desc: 'Pick a ready-made background (plain, gradient, studio, wedding stage, sky, garden and more) and put your subject on it. No upload needed.',
+    fields: [...bgIn, { k: 'lib', label: 'Background', type: 'select', def: 'lblue', options: Object.entries(LIB).map(([k, v]) => [k, v[0]]) }, edge(), soft(), clean(), ...finalEnc],
+    async one(c, o) { const cut = await backend(c, o), out = makeBg(o.lib, c.width, c.height), x = c2(out); x.imageSmoothingQuality = 'high'; x.drawImage(cut, 0, 0); return out; } });
+
+  /* beauty and brightness */
+  const blurBy = (c, k) => { const w = Math.max(2, Math.round(c.width / k)), h = Math.max(2, Math.round(c.height / k)), s = mk(w, h); c2(s).drawImage(c, 0, 0, w, h); const o = mk(c.width, c.height), x = c2(o); x.imageSmoothingQuality = 'high'; x.drawImage(s, 0, 0, c.width, c.height); return o; };
+  const beautyUp = (c, o) => {
+    const W = c.width, H = c.height, out = mk(W, H), x = c2(out); x.drawImage(c, 0, 0);
+    const im = x.getImageData(0, 0, W, H), p = im.data, N = W * H;
+    let lo = 0, hi = 255;
+    if (o.auto) { const hist = new Uint32Array(256); for (let i = 0; i < p.length; i += 4) hist[(p[i] * .299 + p[i + 1] * .587 + p[i + 2] * .114) | 0]++; let a = 0; for (let v = 0; v < 256; v++) { a += hist[v]; if (a > N * .01) { lo = v; break; } } a = 0; for (let v = 255; v >= 0; v--) { a += hist[v]; if (a > N * .01) { hi = v; break; } } if (hi - lo < 40) { lo = 0; hi = 255; } }
+    const sc = 255 / Math.max(1, hi - lo), br = +o.br * 1.6, f = 1 + +o.ct / 100, sat = 1 + (+o.sat + (o.auto ? 12 : 0)) / 100, wm = +o.warm * .35;
+    for (let i = 0; i < p.length; i += 4) {
+      let r = (p[i] - lo) * sc + br, g = (p[i + 1] - lo) * sc + br, b = (p[i + 2] - lo) * sc + br;
+      r = (r - 128) * f + 128; g = (g - 128) * f + 128; b = (b - 128) * f + 128;
+      const L = r * .299 + g * .587 + b * .114; r = L + (r - L) * sat + wm; g = L + (g - L) * sat; b = L + (b - L) * sat - wm;
+      p[i] = r < 0 ? 0 : r > 255 ? 255 : r; p[i + 1] = g < 0 ? 0 : g > 255 ? 255 : g; p[i + 2] = b < 0 ? 0 : b > 255 ? 255 : b;
+    }
+    x.putImageData(im, 0, 0);
+    if (+o.smooth > 0) {
+      const bl = c2(blurBy(out, Math.max(3, Math.round(Math.max(W, H) / 180)))).getImageData(0, 0, W, H).data, a = +o.smooth / 100 * .85, q = x.getImageData(0, 0, W, H), d = q.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i + 1], b = d[i + 2], skin = r > 70 && g > 35 && b > 15 && r > g && r > b && (r - Math.min(g, b)) > 10 && Math.abs(r - g) > 6, diff = Math.abs((r - bl[i]) * .299 + (g - bl[i + 1]) * .587 + (b - bl[i + 2]) * .114), e = Math.exp(-(diff / 16) * (diff / 16)), w = a * e * (skin ? 1 : .12);
+        d[i] = r + (bl[i] - r) * w; d[i + 1] = g + (bl[i + 1] - g) * w; d[i + 2] = b + (bl[i + 2] - b) * w;
+      }
+      x.putImageData(q, 0, 0);
+    }
+    if (+o.sharp > 0) {
+      const bl = c2(blurBy(out, Math.max(2, Math.round(Math.max(W, H) / 700)))).getImageData(0, 0, W, H).data, q = x.getImageData(0, 0, W, H), d = q.data, k = +o.sharp / 100 * 1.3;
+      for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) { const v = d[i + j] + (d[i + j] - bl[i + j]) * k; d[i + j] = v < 0 ? 0 : v > 255 ? 255 : v; }
+      x.putImageData(q, 0, 0);
+    }
+    return out;
+  };
+  add({ id: 'bs-beauty', group: G.FN, name: 'Beauty and Brightness Touch-up', desc: 'Auto-enhance, brightness, contrast, warmth, skin smoothing and sharpening. Smoothing keeps eyes, hair and edges sharp.',
+    fields: [{ k: 'auto', label: 'Auto enhance', type: 'checkbox', def: true }, { k: 'br', label: 'Brightness', type: 'range', min: -50, max: 50, def: 0 }, { k: 'ct', label: 'Contrast', type: 'range', min: -50, max: 50, def: 0 }, { k: 'sat', label: 'Colour', type: 'range', min: -60, max: 60, def: 0 }, { k: 'warm', label: 'Warmth', type: 'range', min: -50, max: 50, def: 0 },
+      { k: 'smooth', label: 'Skin smoothing', type: 'range', min: 0, max: 100, def: 35 }, { k: 'sharp', label: 'Sharpen', type: 'range', min: 0, max: 100, def: 20 }, ...finalEnc],
+    one: (c, o) => beautyUp(c, o) });
+
+  /* passport sheet for several people */
+  const BGCOL = { keep: null, '#ffffff': 'White', '#bcd7f2': 'Light blue', '#c0392b': 'Red', '#d9d9d9': 'Grey' };
+  add({ id: 'bs-camsheet', group: G.PH, name: 'Passport Sheet: Several People', desc: 'Add or take photos of several people. Each is cropped to passport size, given the background you choose, and printed in rows on one 4×6, 5×7 or A4 sheet.', multi: true, cta: 'Make sheet',
+    fields: [{ k: 'sheet', label: 'Sheet', type: 'select', def: 's46', options: Object.entries(SHEETS).map(([k, v]) => [k, v[0]]) }, { k: 'pw', label: 'Photo width (mm)', type: 'number', def: 35, min: 10, row: 'p', sep: '×' }, { k: 'ph', label: 'Photo height (mm)', type: 'number', def: 45, min: 10, row: 'p' },
+      { k: 'n', label: 'Copies of each person', type: 'number', def: 4, min: 1, max: 40 }, { k: 'bgc', label: 'Background', type: 'select', def: '#ffffff', options: [['keep', 'Keep the original'], ...Object.entries(BGCOL).filter(([k]) => k !== 'keep')] }, { k: 'gap', label: 'Gap (mm)', type: 'number', def: 2, min: 0 }, { k: 'cut', label: 'Show cut lines', type: 'checkbox', def: true }],
+    async multiRun(imgs, o) {
+      const [, iw, ih] = SHEETS[o.sheet], W = Math.round(iw * 300), H = Math.round(ih * 300), pw = Math.round(o.pw / 25.4 * 300), ph = Math.round(o.ph / 25.4 * 300), g = Math.round(o.gap / 25.4 * 300), m = 60;
+      const cols = Math.floor((W - 2 * m + g) / (pw + g)), rows = Math.floor((H - 2 * m + g) / (ph + g)), per = cols * rows;
+      if (per < 1) throw new Error('The photo does not fit on this sheet');
+      const tiles = [], r = pw / ph;
+      for (const im of imgs) {
+        let c = im.c, cw = c.width, ch = cw / r; if (ch > c.height) { ch = c.height; cw = ch * r; }
+        const sub = mk(Math.round(cw), Math.round(ch)); c2(sub).drawImage(c, (c.width - cw) / 2, (c.height - ch) * .12, cw, ch, 0, 0, sub.width, sub.height);
+        let face = sub;
+        if (o.bgc !== 'keep') { const cut = await cutOut(sub, { method: 'person', tol: 40, edge: -1, soft: 1.5, clean: true }), f = mk(sub.width, sub.height), fx = c2(f); fx.fillStyle = o.bgc; fx.fillRect(0, 0, f.width, f.height); fx.drawImage(cut, 0, 0); face = f; }
+        const t = mk(pw, ph); c2(t).imageSmoothingQuality = 'high'; c2(t).drawImage(face, 0, 0, pw, ph);
+        for (let k = 0; k < o.n; k++) tiles.push(t);
+      }
+      const outs = [], gw = cols * pw + (cols - 1) * g, gh = rows * ph + (rows - 1) * g, x0 = (W - gw) / 2, y0 = (H - gh) / 2;
+      for (let s = 0; s * per < tiles.length; s++) {
+        const out = mk(W, H), x = c2(out); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.strokeStyle = '#aaa'; x.lineWidth = 1;
+        tiles.slice(s * per, (s + 1) * per).forEach((t, i) => { const X = x0 + (i % cols) * (pw + g), Y = y0 + Math.floor(i / cols) * (ph + g); x.drawImage(t, X, Y); if (o.cut) x.strokeRect(X - .5, Y - .5, pw + 1, ph + 1); });
+        const blob = await blobOf(out, 'image/jpeg', .95); outs.push({ blob, name: `passport_sheet_${s + 1}.jpg`, w: W, h: H });
+      }
+      return outs;
+    } });
+
   TOOLS.push(...BS);
 })();

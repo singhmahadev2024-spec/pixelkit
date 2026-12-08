@@ -279,3 +279,4 @@ html[data-native] .pk-notes{bottom:calc(80px + env(safe-area-inset-bottom))}
 body.pk-cam-open{overflow:hidden}
 #cam{margin:8px 0 0}
 .hm-cam{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 0}.hm-camb{border:0;background:var(--green,#138808);color:#fff;border-radius:999px;padding:12px 20px;min-height:46px;font:inherit;font-weight:700;cursor:pointer}.hm-camb.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.pk-cam-strip{display:flex;gap:6px;overflow-x:auto;padding:0 0 8px}.pk-cam-strip:empty{display:none}.pk-cam-thumb{height:54px;width:54px;object-fit:cover;border-radius:8px;border:2px solid #fff;flex:0 0 auto}.pk-cam-stage.flash::after{content:'';position:absolute;inset:0;background:#fff;opacity:.7}

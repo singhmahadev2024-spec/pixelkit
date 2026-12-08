@@ -704,7 +704,8 @@ $('#clear').onclick = () => { S.files = []; renderFiles(); updateRunState(); S.r
 $('#menu').onclick = () => { const s = $('#sidebar'); s.classList.toggle('open'); if (s.classList.contains('open')) s.scrollTop = 0; };
 const picker = $('#picker');
 picker.onchange = () => { addFiles(picker.files); picker.value = ''; };
-$('#drop').addEventListener('click', e => { if (e.target.closest('.chip, #paste, #cam')) return; picker.click(); });
+$('#drop').addEventListener('click', e => { if (e.target.closest('.chip, #paste, #cam, #cam2')) return; picker.click(); });
+$('#cam2').onclick = async e => { e.stopPropagation(); const fs = await PKCamera.open({ multi: true, guide: true, title: 'Take several photos' }); if (fs && fs.length) { addFiles(fs); PKNotify.ok(fs.length + ' photo(s) added', 'Choose your options and press the button below.', { ms: 4000 }); } };
 $('#cam').onclick = async e => { e.stopPropagation(); const f = await PKCamera.open({ guide: S.tool && /passport|exam|profile|photo|id/i.test(S.tool.id + S.tool.name) }); if (f) { addFiles([f]); PKNotify.ok('Photo added', 'Now choose your options and press the button below.', { ms: 4000 }); } };
 $('#paste').onclick = async () => {
   try { const out = []; for (const it of await navigator.clipboard.read()) for (const t of it.types) if (t.startsWith('image/')) out.push(new File([await it.getType(t)], 'pasted-' + Date.now() + '.' + t.split('/')[1], { type: t })); if (out.length) addFiles(out); else toast('No image found on the clipboard'); } catch (e) { toast('Press Ctrl+V (or long-press, Paste) to paste an image'); }
