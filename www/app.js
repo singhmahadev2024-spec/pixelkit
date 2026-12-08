@@ -527,15 +527,27 @@ function addFiles(list) {
   if (S.tool && S.tool.preview) drawCrop();
   updateRunState();
 }
+function previewFiles(start) {
+  const imgs = S.files.map((f, i) => [f, i]).filter(x => x[0].type.startsWith('image/')); if (!imgs.length) return;
+  let k = Math.max(0, imgs.findIndex(x => x[1] === start)); const urls = imgs.map(x => URL.createObjectURL(x[0]));
+  const d = el('div', { style: 'position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px' });
+  const im = el('img', { style: 'max-width:100%;max-height:78vh;object-fit:contain' }), cap = el('div', { style: 'color:#fff;font:600 14px system-ui;margin:10px 0' });
+  const bs = 'min-height:48px;min-width:72px;border-radius:12px;border:0;font:600 15px system-ui;background:#fff;color:#222;margin:0 5px';
+  const show = () => { im.src = urls[k]; cap.textContent = imgs[k][0].name + '  (' + (k + 1) + '/' + imgs.length + ')'; };
+  const close = () => { d.remove(); urls.forEach(u => URL.revokeObjectURL(u)); };
+  d.append(im, cap, el('div', {}, el('button', { type: 'button', style: bs, textContent: 'Previous', onclick: () => { k = (k + imgs.length - 1) % imgs.length; show(); } }), el('button', { type: 'button', style: bs, textContent: 'Next', onclick: () => { k = (k + 1) % imgs.length; show(); } }), el('button', { type: 'button', style: bs + ';background:#d9691a;color:#fff', textContent: 'Close', onclick: close })));
+  d.onclick = e => { if (e.target === d) close(); }; show(); document.body.append(d);
+}
 function renderFiles() {
   const box = $('#files'); box.textContent = '';
   S.files.forEach((f, i) => {
     const url = URL.createObjectURL(f); S.urls.push(url);
-    box.append(el('div', { className: 'chip' }, f.type.startsWith('image/') ? el('img', { src: url, alt: '' }) : el('div', { className: 'pdfbadge', textContent: (f.name.split('.').pop() || 'file').slice(0, 4).toUpperCase() }), el('span', { textContent: f.name }), el('small', { textContent: Lib.fmtSize(f.size) }),
+    box.append(el('div', { className: 'chip' }, f.type.startsWith('image/') ? el('img', { src: url, alt: 'Preview ' + f.name, title: 'Tap to preview', style: 'cursor:zoom-in', onclick: e => { e.stopPropagation(); previewFiles(i); } }) : el('div', { className: 'pdfbadge', textContent: (f.name.split('.').pop() || 'file').slice(0, 4).toUpperCase() }), el('span', { textContent: f.name }), el('small', { textContent: Lib.fmtSize(f.size) }),
       el('button', { title: 'Move earlier', textContent: '‹', onclick: e => { e.stopPropagation(); if (i > 0) { [S.files[i - 1], S.files[i]] = [S.files[i], S.files[i - 1]]; renderFiles(); afterFiles(); } } }),
       el('button', { title: 'Move later', textContent: '›', onclick: e => { e.stopPropagation(); if (i < S.files.length - 1) { [S.files[i + 1], S.files[i]] = [S.files[i], S.files[i + 1]]; renderFiles(); afterFiles(); } } }),
       el('button', { title: 'Remove', textContent: '×', onclick: () => { S.files.splice(i, 1); renderFiles(); afterFiles(); updateRunState(); if (S.tool?.preview) drawCrop(); } })));
   });
+  if (S.files.length > 1) box.append(el('button', { type: 'button', className: 'chip', textContent: 'Clear all', onclick: e => { e.stopPropagation(); S.files.length = 0; renderFiles(); afterFiles(); updateRunState(); if (S.tool?.preview) drawCrop(); } }));
   $('#drop-label').textContent = S.files.length ? `${S.files.length} file(s) selected. Add more, or press the button below.` : (S.tool && S.tool.dropLabel) || (isDocSec(S.section) ? 'Select Or Drag & Drop PDF Files Here' : 'Select Or Drag & Drop Images Here');
   $('#pick').textContent = (S.tool && S.tool.pickLabel) || (isDocSec(S.section) ? 'Select Files' : 'Select Images');
 }

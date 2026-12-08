@@ -21,8 +21,32 @@
     return 'The camera could not start: ' + ((e && e.message) || n || 'unknown error');
   }
 
+  /* Android app: the phone's own camera app is the most reliable, so use it, then offer to take another */
+  async function nativeOpen(opts) {
+    const shots = [];
+    for (;;) {
+      const f = await window.PKNativePhoto();
+      if (!f) break;
+      const file = new File([f], stamp().replace('.jpg', '_' + (shots.length + 1) + '.jpg'), { type: 'image/jpeg' });
+      shots.push(file); if (opts.onShot) opts.onShot(file);
+      if (!opts.multi) break;
+      const more = await new Promise(r => {
+        const d = h('div'); d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+        const c = h('div'); c.style.cssText = 'background:#fff;color:#222;border-radius:16px;padding:18px;max-width:320px;width:100%;text-align:center;font:600 16px system-ui';
+        c.append(h('div', '', shots.length + ' photo(s) taken'));
+        const row = h('div'); row.style.cssText = 'display:flex;gap:10px;margin-top:14px';
+        const mk = (t, v, pri) => { const b = h('button', '', t); b.type = 'button'; b.style.cssText = 'flex:1;min-height:48px;border-radius:12px;border:1px solid #bbb;font:600 15px system-ui;background:' + (pri ? '#d9691a;color:#fff;border-color:#d9691a' : '#fff;color:#222'); b.onclick = () => { d.remove(); r(v); }; return b; };
+        row.append(mk('Done', false), mk('Take another', true, true)); c.append(row); d.append(c); document.body.append(d);
+      });
+      if (!more) break;
+    }
+    if (opts.onClose) opts.onClose();
+    return opts.multi ? shots : (shots[0] || null);
+  }
+
   function open(opts) {
     opts = opts || {};
+    if (window.PKNativePhoto && window.PKNative && PKNative.takePhoto) return nativeOpen(opts);
     if (!supported()) return fallback();
     return new Promise(resolve => {
       const shots = []; let stream = null, facing = opts.facing || 'user', timer = 0, shot = null, done = false, count = 0, guide = !!opts.guide;

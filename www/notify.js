@@ -27,7 +27,7 @@
     const b = host(); b.append(n); while (b.children.length > 3) b.firstChild.remove();
     let t; const close = () => { clearTimeout(t); n.classList.add('out'); setTimeout(() => n.remove(), 200); };
     if (kind !== 'fail') t = setTimeout(close, o.ms || (o.actions && o.actions.length ? 12000 : 7000));
-    system(title, detail);
+    if (!(window.PKNative && kind === 'info')) system(title, detail);
     if (kind === 'ok' && window.Platform && Platform.haptic) { try { Platform.haptic(); } catch (e) { } }
     return { close };
   }

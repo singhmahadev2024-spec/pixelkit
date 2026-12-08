@@ -6,7 +6,7 @@
   const shots = []; let page, live, handle = null, grid, camBox, startBtn, count;
 
   const ACTIONS = [
-    ['Passport photo', 'bgs', 'bs-passport'], ['New background', 'bgs', 'bs-library'], ['Touch up', 'bgs', 'bs-beauty'], ['Make PDF', 'img', 'pdf'], ['Compress', 'img', 'compress'],
+    ['Passport photo', 'bgs', 'bs-passport'], ['New background', 'bgs', 'bs-library'], ['Touch up', 'bgs', 'bs-beauty'], ['Edit: crop', 'img', 'crop'], ['Edit: rotate', 'img', 'rotate'], ['Edit: brightness & colour', 'img', 'adjust'], ['Edit: add text', 'img', 'text'], ['Edit: border', 'img', 'border'], ['Make PDF', 'img', 'pdf'], ['Compress', 'img', 'compress'],
   ];
   function send(sec, tool, files) { hidePage(); window.__pkGo(sec); try { selectTool(tool); } catch (e) { } addFiles(files); scrollTo(0, 0); PKNotify.ok(files.length + ' photo(s) sent', 'Choose your options, then press the button below.', { ms: 4500 }); }
 

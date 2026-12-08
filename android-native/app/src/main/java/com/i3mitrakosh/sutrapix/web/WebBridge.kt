@@ -20,6 +20,8 @@ class WebBridge(
     private val fullscreen: (Boolean) -> Unit,
     private val pickFiles: (String, Boolean, String) -> Unit = { _, _, _ -> },
     private val pickedDir: java.io.File? = null,
+    private val takePhoto: (String) -> Unit = {},
+    private val notifyUser: (String, String) -> Unit = { _, _ -> },
 ) {
     @JavascriptInterface fun installUpdate(url: String) = onCheckUpdates()
 
@@ -55,6 +57,12 @@ class WebBridge(
             return if (n <= 0) "" else Base64.encodeToString(buf, 0, n, Base64.NO_WRAP)
         }
     }
+
+    /** Opens the device camera app and returns the photo through window.PKPicked, like pickFiles. */
+    @JavascriptInterface fun takePhoto(requestId: String) = takePhoto.invoke(requestId)
+
+    /** Shows an Android system notification (visible outside the app). */
+    @JavascriptInterface fun notify(title: String, body: String) = notifyUser(title.take(120), body.take(300))
 
     @JavascriptInterface fun checkUpdates() = onCheckUpdates()
 

@@ -3,15 +3,15 @@
    and handed back here as ordinary File objects. Everything else (web, desktop) is untouched. */
 (function () {
   const NAT = window.PKNative;
-  if (!NAT || typeof NAT.pickFiles !== 'function') return;
+  if (!NAT) return;
   const waiting = {};
   let seq = 0;
   const say = (m) => { try { window.PKNotify ? PKNotify.fail('Could not open the file', m) : alert(m); } catch (e) {} };
 
   window.PKPicked = async (id, list, err) => {
     const w = waiting[id]; if (!w) return; delete waiting[id];
-    if (err) { say(err); return; }
-    if (!list || !list.length) return;
+    if (err) { say(err); if (w.done) w.done([]); return; }
+    if (!list || !list.length) { if (w.done) w.done([]); return; }
     try {
       const files = [];
       for (const f of list) {
@@ -25,6 +25,7 @@
         }
         files.push(new File(parts, f.name || 'file', { type: f.type || '' }));
       }
+      if (w.done) { w.done(files); return; }
       const dt = new DataTransfer();
       files.forEach(f => dt.items.add(f));
       w.input.files = dt.files;
@@ -38,6 +39,12 @@
     try { NAT.pickFiles(input.accept || '', !!input.multiple, id); }
     catch (e) { delete waiting[id]; say('The file picker is not available'); }
   }
+  /* the phone's camera app: resolves to a File or null */
+  window.PKNativePhoto = () => new Promise(res => {
+    const id = 'c' + Date.now().toString(36) + (++seq);
+    waiting[id] = { done: fs => res(fs && fs[0] || null) };
+    try { NAT.takePhoto(id); } catch (e) { delete waiting[id]; say('The camera is not available'); res(null); }
+  });
   const isFile = el => el && el.tagName === 'INPUT' && el.type === 'file' && !el.hasAttribute('capture') && !el.disabled;
 
   document.addEventListener('click', e => {

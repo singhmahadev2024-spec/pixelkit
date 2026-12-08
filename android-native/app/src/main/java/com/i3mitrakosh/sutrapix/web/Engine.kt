@@ -110,6 +110,45 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
             }.start()
         }
 
+    private var shotId: String? = null
+    private var shotFile: java.io.File? = null
+    private val shot: ActivityResultLauncher<Uri> =
+        activity.registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+            val id = shotId ?: return@registerForActivityResult; shotId = null
+            val f = shotFile
+            if (ok && f != null && f.length() > 0) {
+                val arr = org.json.JSONArray().put(org.json.JSONObject().put("file", f.name).put("name", f.name).put("type", "image/jpeg").put("size", f.length()))
+                pickDone(id, arr.toString(), null)
+            } else pickDone(id, "[]", null)
+        }
+    private var shotAfterPerm: String? = null
+    private val camAsk = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val id = shotAfterPerm ?: return@registerForActivityResult; shotAfterPerm = null
+        if (granted) startShot(id) else pickDone(id, null, "Camera permission was refused. Allow Camera for Sutrapix in Android Settings > Apps.")
+    }
+    private fun startShot(id: String) {
+        if (ContextCompat.checkSelfPermission(activity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            shotAfterPerm = id; camAsk.launch(Manifest.permission.CAMERA); return
+        }
+        try {
+            val f = java.io.File(pickedDir, "camera_" + System.currentTimeMillis() + ".jpg").also { it.createNewFile() }
+            shotFile = f; shotId = id
+            shot.launch(androidx.core.content.FileProvider.getUriForFile(activity, activity.packageName + ".fileprovider", f))
+        } catch (e: Throwable) { shotId = null; pickDone(id, null, "The camera could not open: " + (e.message ?: "unknown error")) }
+    }
+
+    private fun postNote(title: String, body: String) {
+        runCatching {
+            val nm = activity.getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(android.app.NotificationChannel("activity", "Activity", android.app.NotificationManager.IMPORTANCE_DEFAULT))
+            val pi = android.app.PendingIntent.getActivity(activity, 1, Intent(activity, activity.javaClass).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+            val n = androidx.core.app.NotificationCompat.Builder(activity, "activity").setSmallIcon(android.R.drawable.stat_notify_more)
+                .setContentTitle(title).setContentText(body).setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(body))
+                .setContentIntent(pi).setAutoCancel(true).build()
+            nm.notify((System.currentTimeMillis() and 0x7ffffff).toInt(), n)
+        }
+    }
+
     private val notifPerm = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     fun askNotifications() {
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
@@ -144,6 +183,8 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
         fullscreen = { on -> activity.runOnUiThread { host.onFullscreen(on) } },
         pickFiles = { accept, multiple, id -> activity.runOnUiThread { startPick(accept, multiple, id) } },
         pickedDir = pickedDir,
+        takePhoto = { id -> activity.runOnUiThread { startShot(id) } },
+        notifyUser = { t, b -> postNote(t, b) },
     )
     private val loader = WebViewAssetLoader.Builder()
         .setDomain(DOMAIN)
@@ -180,7 +221,7 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) { failed = false }
 
-            override fun onPageFinished(view: WebView, url: String) { if (!failed) host.onEngineReady() }
+            override fun onPageFinished(view: WebView, url: String) { if (!failed) { host.onEngineReady(); askNotifications() } }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (request.isForMainFrame) { failed = true; host.onEngineError(error.description?.toString() ?: "The engine could not start") }
