@@ -382,6 +382,16 @@ const TOOLS = [
     }
   },
   {
+    id: 'qrread', group: 'Convert', name: 'Read QR code from image', desc: 'Find and read QR codes and barcodes in a photo or screenshot.',
+    fields: [],
+    async info(c) {
+      if (!('BarcodeDetector' in window)) throw new Error('This browser cannot read QR codes. Try Chrome or Edge, or the Android app.');
+      const found = await new BarcodeDetector().detect(c);
+      if (!found.length) return 'No QR code or barcode found. Try a sharper, closer photo.';
+      return found.map((r, i) => `${found.length > 1 ? (i + 1) + '. ' : ''}${r.format}: ${r.rawValue}`).join('\n');
+    }
+  },
+  {
     id: 'base64', group: 'Convert', name: 'Image to Base64', desc: 'Turn an image into a Base64 text string for web pages and apps.',
     fields: [],
     async info(c, o, f) {
@@ -510,7 +520,7 @@ function makePad(f, onChange) {
 function addFiles(list) {
   const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
   const imgs = [...list].filter(f => (isDocSec(S.section) || (S.tool && S.tool.pdfIn)) ? (isPdf(f) || f.type.startsWith('image/') || /\.(docx|doc|odt|rtf|xlsx|xlsm|xls|csv|pptx|epub)$/i.test(f.name)) : (f.type.startsWith('image/') || /\.(heic|heif|avif|jfif)$/i.test(f.name)));
-  if (!imgs.length) return toast('No image files found');
+  if (!imgs.length) return PKNotify.fail('Cannot use that file', 'This tool needs ' + ((isDocSec(S.section) || (S.tool && S.tool.pdfIn)) ? 'a PDF, image or document file.' : 'an image file (JPG, PNG, WebP, HEIC...).'), { help: 'Check the file type and try again.' });
   S.files.push(...imgs);
   if (!S.ratio || S.files.length === imgs.length) createImageBitmap(S.files[0]).then(b => { S.ratio = b.width / b.height; if (S.tool && S.tool.id === 'resize' && S.o.keep && S.set) S.set('h', Math.round(+S.o.w / S.ratio)); b.close && b.close(); }).catch(() => { });
   renderFiles(); afterFiles();
@@ -594,7 +604,7 @@ async function run() {
   S.busy = true; updateRunState();
   S.results.forEach(r => r.url && URL.revokeObjectURL(r.url));
   S.results = []; renderResults();
-  const t = S.tool, o = { ...S.o }, bar = $('#bar'), t0 = performance.now(); let okRun = true, errMsg = '';
+  const t = S.tool, o = { ...S.o }, bar = $('#bar'), t0 = performance.now(); let okRun = true, errMsg = ''; const failed = [];
   try {
     await loadLibs(...libsFor(t));
     if (t.run) {
@@ -616,12 +626,14 @@ async function run() {
           const out = await t.one(c, oo, f);
           const blob = t.encode ? await t.encode(out, oo) : await encode(out, oo);
           S.results.push({ blob, name: baseName(f) + (t.suffix || '_' + t.id) + '.' + extOf(blob), before: f.size, w: out.width, h: out.height });
-        } catch (e) { console.error(e); okRun = false; errMsg = e.message || String(e); S.results.push({ text: f.name + ': failed (' + (e.message || e) + ')' }); }
+        } catch (e) { console.error(e); okRun = false; errMsg = e.message || String(e); failed.push(f.name + ' (' + (e.message || e) + ')'); S.results.push({ text: f.name + ': failed (' + (e.message || e) + ')' }); }
       }
     }
-  } catch (e) { console.error(e); okRun = false; errMsg = e.message || String(e); toast('Error: ' + (e.message || e)); }
+  } catch (e) { console.error(e); okRun = false; errMsg = e.message || String(e); PKNotify.fail('Could not finish ' + t.name, errMsg, { help: PKNotify.explain(errMsg) }); }
   if (window.PK) { PK.run(t.id, S.section, okRun, performance.now() - t0, S.files.length, S.files.reduce((a, f) => a + f.size, 0)); if (!okRun) PK.error(errMsg, t.id); }
   bar.style.width = '100%'; setTimeout(() => bar.style.width = '0', 600);
+  if (failed.length) PKNotify.fail(failed.length + ' of ' + S.files.length + ' file(s) could not be processed', failed.slice(0, 3).join('; '), { help: PKNotify.explain(failed[0]) });
+  else if (okRun && S.results.length) PKNotify.ok('Done: ' + t.name, S.files.length + ' file(s) processed on this device. Nothing was uploaded.', { help: S.results.some(r => r.blob) ? 'Press Save to choose where to keep the result' + (window.Platform && Platform.saveLabel ? ' (now: ' + Platform.saveLabel() + ').' : '.') : '' , ms: 6000 });
   S.busy = false; updateRunState(); renderResults(((performance.now() - t0) / 1000).toFixed(1));
 }
 const tick = () => new Promise(r => setTimeout(r, 0));
@@ -650,7 +662,7 @@ async function downloadZip() {
   const items = S.results.filter(r => r.blob), seen = {};
   items.forEach(i => { const n = i.name; seen[n] = (seen[n] || 0) + 1; if (seen[n] > 1) i.zipName = n.replace(/(\.[^.]+)$/, `_${seen[n]}$1`); });
   const z = await Lib.makeZip(items.map(i => ({ name: i.zipName || i.name, blob: i.blob })));
-  const r = await Platform.save(z, 'sutrapix_results.zip', { tool: S.tool && S.tool.id }); if (r.ok) toast('Saved to ' + r.where);
+  const r = await Platform.save(z, 'sutrapix_results.zip', { tool: S.tool && S.tool.id }); if (r.ok) PKNotify.ok('Saved sutrapix_results.zip', 'All results in one file', { where: r.where }); else if (!r.canceled) PKNotify.fail('Could not save the zip', r.error || '', { help: PKNotify.explain(r.error, 'save') });
 }
 
 /* ---------- boot ---------- */

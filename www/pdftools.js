@@ -532,4 +532,40 @@ add({
   }
 });
 
+/* ---------- more PDF tools ---------- */
+add({
+  id: 'p-reverse', group: 'Organize', name: 'Reverse page order', desc: 'Flip the order of all pages, last page first (useful for scans done upside down).',
+  fields: [],
+  async run(files, o, prog) {
+    return each(files, prog, async f => {
+      const src = await loadDoc(f), out = await PL.PDFDocument.create(), n = src.getPageCount();
+      const pages = await out.copyPages(src, [...Array(n).keys()].reverse()); pages.forEach(p => out.addPage(p));
+      return outPdf(f, '_reversed', pdfBlob(await out.save()));
+    });
+  }
+});
+add({
+  id: 'p-blank', group: 'Organize', name: 'Insert blank pages', desc: 'Add an empty page after every page, after chosen pages, or at the end.',
+  fields: [{ k: 'where', label: 'Where', type: 'select', def: 'end', options: [['end', 'One blank page at the end'], ['every', 'After every page'], ['pick', 'After chosen pages']] }, { ...pagesField(), hide: oo => oo.where !== 'pick' }],
+  async run(files, o, prog) {
+    return each(files, prog, async f => {
+      const d = await loadDoc(f), n = d.getPageCount(), after = new Set(o.where === 'every' ? [...Array(n).keys()] : o.where === 'pick' ? parseRanges(o.pages, n) : [n - 1]);
+      for (let i = n - 1; i >= 0; i--) if (after.has(i)) { const sz = d.getPage(i).getSize(); d.insertPage(i + 1, [sz.width, sz.height]); }
+      return outPdf(f, '_blank-added', pdfBlob(await d.save()));
+    });
+  }
+});
+add({
+  id: 'p-meta', group: 'Protect', name: 'Edit PDF properties (title, author)', desc: 'Change or clear the title, author, subject and keywords stored inside a PDF.',
+  fields: [{ k: 'title', label: 'Title', type: 'text', def: '' }, { k: 'author', label: 'Author', type: 'text', def: '' }, { k: 'subject', label: 'Subject', type: 'text', def: '' }, { k: 'kw', label: 'Keywords (comma separated)', type: 'text', def: '' },
+    { k: 'clear', label: 'Remove creator and producer tags too', type: 'checkbox', def: true }],
+  async run(files, o, prog) {
+    return each(files, prog, async f => {
+      const d = await loadDoc(f); d.setTitle(o.title || ''); d.setAuthor(o.author || ''); d.setSubject(o.subject || ''); d.setKeywords(o.kw ? o.kw.split(',').map(x => x.trim()).filter(Boolean) : []);
+      if (o.clear) { d.setCreator(''); d.setProducer('Sutrapix'); }
+      return outPdf(f, '_properties', pdfBlob(await d.save()));
+    });
+  }
+});
 TOOLS.push(...PDF_TOOLS);
+

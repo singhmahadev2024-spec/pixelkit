@@ -17,13 +17,17 @@
     let res; try { res = await P.save(r.blob, r.name, { tool: HS() && S.tool && S.tool.id }); } catch (e) { res = { ok: false, error: e.message }; }
     if (btn) { btn.disabled = false; btn.textContent = old; }
     if (res.ok && window.PK) PK.download(HS() && S.tool && S.tool.id);
-    if (res.ok) { r.savedAt = res.where; say('Saved to ' + res.where); updateSaved(r, res); } else if (!res.canceled) say('Could not save' + (res.error ? ': ' + res.error : ''));
+    if (res.ok) { r.savedAt = res.where; updateSaved(r, res); notifySaved(r.name, r.blob.size, res); }
+    else if (res.canceled) PKNotify.info('Not saved', 'You closed the save window, so nothing was written.');
+    else PKNotify.fail('Could not save ' + r.name, res.error || 'The device did not accept the file.', { help: PKNotify.explain(res.error, 'save'), actions: [['Try again', () => saveOne(r, btn)], ['Change save location', () => openSettings()]] });
     return res;
   }
+  const notifySaved = (name, size, res) => PKNotify.ok('Saved ' + name, fmt(size), { where: res.where, actions: res.path && P.caps.reveal ? [['Show in folder', () => P.reveal(res.path)]] : [] });
+  window.PKSaved = notifySaved;
   function updateSaved(r, res) { if (r.card) { let n = r.card.querySelector('.saved'); if (!n) { n = h('small', { class: 'saved' }); r.card.querySelector('.meta').append(n); } n.replaceChildren('Saved to ' + res.where + ' ', res.path && P.caps.reveal ? h('button', { class: 'linkbtn', type: 'button', onclick: () => P.reveal(res.path) }, 'Show in folder') : ''); } }
   let saving = false;
   async function saveAll() { if (saving) return; saving = true; try { await saveEach(); } finally { saving = false; } }
-  async function saveEach() { const items = (HS() ? S.results : []).filter(r => r.blob); let ok = 0, where = ''; for (const r of items) { const x = await saveOne(r); if (x.ok) { ok++; where = x.where; } else if (x.canceled) break; } if (ok > 1) say(ok + ' files saved'); }
+  async function saveEach() { const items = (HS() ? S.results : []).filter(r => r.blob); let ok = 0, where = ''; for (const r of items) { const x = await saveOne(r); if (x.ok) { ok++; where = x.where; } else if (x.canceled) break; } if (ok > 1) PKNotify.ok(ok + ' files saved', '', { where }); }
   window.PKUI = { preview: r => Preview.open(r.blob, r.name, { onSave: () => saveOne(r) }), save: saveOne, saveAll, settings: openSettings, history: openHistory };
 
   /* ---------- settings ---------- */

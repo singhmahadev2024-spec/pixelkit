@@ -15,7 +15,7 @@ object Modules {
         AppModule("more", "Quick tools", "One-tap helpers for forms and exams", "QK"),
         AppModule("studio", "Image Studio", "Edit, retouch, collage and draw", "ST"),
         AppModule("bgs", "Background Studio", "Remove or replace backgrounds on device", "BG"),
-        AppModule("bio", "Biodata Maker", "3,920 matrimonial biodata templates", "BM"),
+        AppModule("bio", "Biodata Maker", "4,704 matrimonial biodata templates", "BM"),
         AppModule("suite", "PDF suite", "Sign, annotate, organise and convert documents", "PS"),
     )
 

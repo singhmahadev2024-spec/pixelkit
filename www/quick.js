@@ -146,6 +146,16 @@ sizeTool({ id: 'q-neet', group: G_EXAM, name: 'Resize Image for NEET', desc: 'Re
   kinds: [['photo', 'Passport size photo', { w: 35, h: 45, u: 'mm', min: 10, max: 200 }], ['postcard', 'Postcard size photo', { w: 4, h: 6, u: 'in', min: 10, max: 200 }], ['sign', 'Signature', { w: 6, h: 2, u: 'cm', min: 4, max: 30 }]], w: 35, h: 45, u: 'mm' });
 sizeTool({ id: 'q-gate', group: G_EXAM, name: 'Resize Image for GATE', desc: 'Resize image for GATE easily. Create perfect photo & signature as per GATE guidelines. Fast, secure & user-friendly.', mode: 'fill', fmt: 'jpg', cta: 'Make Photo', suffix: '_gate', noteText: NOTE_EXAM,
   kinds: [['photo', 'Photograph', { w: 240, h: 320, u: 'px', min: 20, max: 200 }], ['sign', 'Signature', { w: 160, h: 80, u: 'px', min: 10, max: 100 }]], w: 240, h: 320, u: 'px' });
+sizeTool({ id: 'q-ssc', group: G_EXAM, name: 'Resize Image for SSC', desc: 'Make the photo and signature for SSC forms in the usual size and KB range.', mode: 'fill', fmt: 'jpg', cta: 'Make Photo', suffix: '_ssc', noteText: NOTE_EXAM,
+  kinds: [['photo', 'Photograph', { w: 3.5, h: 4.5, u: 'cm', min: 20, max: 50 }], ['sign', 'Signature', { w: 4, h: 2, u: 'cm', min: 10, max: 20 }]], w: 3.5, h: 4.5, u: 'cm' });
+sizeTool({ id: 'q-ibps', group: G_EXAM, name: 'Resize Image for IBPS / Bank exams', desc: 'Photo, signature, left thumb impression and handwritten declaration for bank exam forms.', mode: 'fill', fmt: 'jpg', cta: 'Make Image', suffix: '_ibps', noteText: NOTE_EXAM,
+  kinds: [['photo', 'Photograph', { w: 200, h: 230, u: 'px', min: 20, max: 50 }], ['sign', 'Signature', { w: 140, h: 60, u: 'px', min: 10, max: 20 }], ['thumb', 'Left thumb impression', { w: 240, h: 240, u: 'px', min: 20, max: 50 }], ['decl', 'Handwritten declaration', { w: 800, h: 400, u: 'px', min: 50, max: 100 }]], w: 200, h: 230, u: 'px' });
+sizeTool({ id: 'q-rrb', group: G_EXAM, name: 'Resize Image for RRB / Railway', desc: 'Photo and signature for railway recruitment forms.', mode: 'fill', fmt: 'jpg', cta: 'Make Image', suffix: '_rrb', noteText: NOTE_EXAM,
+  kinds: [['photo', 'Photograph', { w: 35, h: 45, u: 'mm', min: 30, max: 70 }], ['sign', 'Signature', { w: 35, h: 15, u: 'mm', min: 20, max: 50 }]], w: 35, h: 45, u: 'mm' });
+sizeTool({ id: 'q-upsc', group: G_EXAM, name: 'Resize Image for UPSC', desc: 'Photo and signature for UPSC online applications.', mode: 'fill', fmt: 'jpg', cta: 'Make Image', suffix: '_upsc', noteText: NOTE_EXAM,
+  kinds: [['photo', 'Photograph', { w: 350, h: 350, u: 'px', min: 20, max: 300 }], ['sign', 'Signature', { w: 350, h: 150, u: 'px', min: 20, max: 300 }]], w: 350, h: 350, u: 'px' });
+sizeTool({ id: 'q-jee', group: G_EXAM, name: 'Resize Image for JEE / CUET', desc: 'Photo, signature and postcard photo for national entrance exams.', mode: 'fill', fmt: 'jpg', cta: 'Make Image', suffix: '_jee', noteText: NOTE_EXAM,
+  kinds: [['photo', 'Passport photo', { w: 35, h: 45, u: 'mm', min: 10, max: 200 }], ['post', 'Postcard photo', { w: 4, h: 6, u: 'in', min: 10, max: 200 }], ['sign', 'Signature', { w: 35, h: 15, u: 'mm', min: 4, max: 30 }]], w: 35, h: 45, u: 'mm' });
 
 /* ---------- 4. DPI ---------- */
 function dpiTool(c) {
