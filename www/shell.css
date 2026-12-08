@@ -258,3 +258,24 @@ body.on-home .layout,body.on-home #menu{display:none}
 @keyframes pkIn{from{opacity:0;transform:translateY(10px)}}
 @media(prefers-reduced-motion:reduce){.pk-note{animation:none}}
 html[data-native] .pk-notes{bottom:calc(80px + env(safe-area-inset-bottom))}
+
+/* live camera */
+.pk-cam{position:fixed;inset:0;z-index:3000;background:#000;color:#fff;display:flex;flex-direction:column}
+.pk-cam-top{display:flex;align-items:center;justify-content:space-between;padding:calc(8px + env(safe-area-inset-top)) 10px 8px}
+.pk-cam-title{font-weight:600}
+.pk-cam-stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden}
+.pk-cam-v,.pk-cam-still{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
+.pk-cam-v[hidden],.pk-cam-still[hidden]{display:none}
+.mirror{transform:scaleX(-1)}
+.pk-cam-oval{position:absolute;width:min(62%,320px);aspect-ratio:3/4;border:3px dashed rgba(255,255,255,.85);border-radius:50%;pointer-events:none;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.pk-cam-count{position:absolute;font-size:96px;font-weight:700;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+.pk-cam-bar{padding:10px 12px calc(14px + env(safe-area-inset-bottom));background:#000}
+.pk-cam-row{display:flex;align-items:center;justify-content:space-around;gap:10px}
+.pk-cam-row[hidden]{display:none}
+.pk-cam-b{border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);color:#fff;border-radius:999px;min-height:44px;min-width:44px;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer}
+.pk-cam-b.on{background:#fff;color:#000}
+.pk-cam-shutter{width:72px;height:72px;border-radius:50%;border:4px solid #fff;background:#fff;box-shadow:inset 0 0 0 4px #000;padding:0}
+.pk-cam-use{background:var(--green,#138808);border-color:transparent}
+body.pk-cam-open{overflow:hidden}
+#cam{margin:8px 0 0}
+.hm-cam{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 0}.hm-camb{border:0;background:var(--green,#138808);color:#fff;border-radius:999px;padding:12px 20px;min-height:46px;font:inherit;font-weight:700;cursor:pointer}.hm-camb.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}

@@ -7,7 +7,11 @@ import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
+import android.Manifest
+import android.content.pm.PackageManager
 import android.webkit.ConsoleMessage
+import android.webkit.PermissionRequest
+import androidx.core.content.ContextCompat
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -44,6 +48,15 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
         activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
             chooserCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
             chooserCallback = null
+        }
+
+    /** The page asked to use the camera (live photo): ask Android once, then tell the page the answer. */
+    private var pendingCamera: PermissionRequest? = null
+    private val cameraPermission: ActivityResultLauncher<String> =
+        activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val r = pendingCamera
+            pendingCamera = null
+            if (r != null) { if (granted) r.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else r.deny() }
         }
 
     private val saver = FileSaver(activity) { intent -> activity.runOnUiThread { runCatching { activity.startActivity(intent) } } }
@@ -101,6 +114,20 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
                 chooserCallback = cb
                 return try { chooser.launch(params.createIntent()); true }
                 catch (e: ActivityNotFoundException) { chooserCallback = null; false }
+            }
+            override fun onPermissionRequest(request: PermissionRequest) {
+                activity.runOnUiThread {
+                    val wantsCamera = request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
+                    val onlyCamera = request.resources.all { it == PermissionRequest.RESOURCE_VIDEO_CAPTURE }
+                    if (!wantsCamera || !onlyCamera) { request.deny(); return@runOnUiThread }
+                    if (ContextCompat.checkSelfPermission(activity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                        request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+                    } else {
+                        pendingCamera?.deny()
+                        pendingCamera = request
+                        cameraPermission.launch(Manifest.permission.CAMERA)
+                    }
+                }
             }
             override fun onConsoleMessage(m: ConsoleMessage): Boolean = true
         }

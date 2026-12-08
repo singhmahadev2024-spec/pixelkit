@@ -53,7 +53,11 @@
       el('div', { className: 'hm-hero' },
         el('h2', { textContent: 'Image and PDF tools that keep your files on your device.' }),
         el('p', { textContent: 'Compress to an exact size, resize, make passport photos, merge and sign PDFs, remove backgrounds and build a biodata. Free, and it works offline.' }),
-        input, chips, results),
+        input, chips,
+        el('div', { className: 'hm-cam' },
+          el('button', { type: 'button', className: 'hm-camb', textContent: 'Take a photo and change its background', onclick: async () => { const f = await PKCamera.open({ guide: true, title: 'Take a photo' }); if (!f) return; hide(); window.pkGo('bgs'); try { selectTool('bs-image'); } catch (e) { } addFiles([f]); scrollTo(0, 0); PKNotify.ok('Photo added', 'Pick a background picture or colour, then press the button.', { ms: 5000 }); } }),
+          el('button', { type: 'button', className: 'hm-camb ghost', textContent: 'Camera to biodata photo', onclick: () => open('bio') })),
+        results),
       el('h3', { textContent: 'Choose a toolkit' }), grid, ...popular, ...fresh, trust, app, faq,
       el('p', { className: 'hm-credit', textContent: 'Designed and developed by I3 Mitrakosh Infotech Private Limited' }));
     $('.layout').before(home);
