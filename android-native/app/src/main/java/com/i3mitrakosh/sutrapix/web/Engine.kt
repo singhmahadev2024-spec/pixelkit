@@ -73,16 +73,73 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
     }
 
     private val saver = FileSaver(activity) { intent -> activity.runOnUiThread { runCatching { activity.startActivity(intent) } } }
+    private val pickedDir: java.io.File = java.io.File(activity.cacheDir, "picked").also { d -> d.mkdirs(); d.listFiles()?.forEach { it.delete() } }
+    private var pickId: String? = null
+    private val picker: ActivityResultLauncher<Intent> =
+        activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+            val id = pickId ?: return@registerForActivityResult
+            pickId = null
+            val uris = ArrayList<Uri>()
+            val d = r.data
+            if (r.resultCode == android.app.Activity.RESULT_OK && d != null) {
+                d.clipData?.let { c -> for (i in 0 until c.itemCount) uris.add(c.getItemAt(i).uri) }
+                if (uris.isEmpty()) d.data?.let { uris.add(it) }
+            }
+            if (uris.isEmpty()) { pickDone(id, "[]", null); return@registerForActivityResult }
+            Thread {
+                try {
+                    val arr = org.json.JSONArray()
+                    uris.forEachIndexed { i, u ->
+                        var name = "file_$i"
+                        var size = 0L
+                        activity.contentResolver.query(u, null, null, null, null)?.use { c ->
+                            if (c.moveToFirst()) {
+                                val n = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                                if (n >= 0) c.getString(n)?.let { name = it }
+                            }
+                        }
+                        val safe = name.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80)
+                        val f = java.io.File(pickedDir, "${System.currentTimeMillis()}_${i}_$safe")
+                        activity.contentResolver.openInputStream(u)!!.use { inp -> f.outputStream().use { o -> inp.copyTo(o) } }
+                        size = f.length()
+                        val type = activity.contentResolver.getType(u) ?: ""
+                        arr.put(org.json.JSONObject().put("url", "https://$DOMAIN/picked/" + f.name).put("name", name).put("type", type).put("size", size))
+                    }
+                    pickDone(id, arr.toString(), null)
+                } catch (e: Throwable) { pickDone(id, null, e.message ?: "Could not read the file") }
+            }.start()
+        }
+
+    private fun pickDone(id: String, json: String?, err: String?) {
+        val js = "window.PKPicked&&window.PKPicked(" + org.json.JSONObject.quote(id) + "," + (json ?: "null") + "," + (if (err == null) "null" else org.json.JSONObject.quote(err)) + ")"
+        activity.runOnUiThread { webView.evaluateJavascript(js, null) }
+    }
+
+    private fun startPick(accept: String, multiple: Boolean, id: String) {
+        val types = accept.split(',').map { it.trim() }.filter { it.contains('/') }.ifEmpty { listOf("*/*") }
+        val i = Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = if (types.size == 1) types[0] else "*/*"
+            if (types.size > 1) putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray())
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple)
+        }
+        pickId = id
+        try { picker.launch(Intent.createChooser(i, null)) }
+        catch (e: Throwable) { pickId = null; pickDone(id, null, "No file picker found on this device") }
+    }
+
     private val bridge = WebBridge(
         saver,
         onCheckUpdates = { activity.runOnUiThread { host.onUpdateRequested() } },
         openExternal = { u -> activity.runOnUiThread { runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, u)) } } },
         backResult = { consumed -> activity.runOnUiThread { if (!consumed) host.onBackNotConsumed() } },
         fullscreen = { on -> activity.runOnUiThread { host.onFullscreen(on) } },
+        pickFiles = { accept, multiple, id -> activity.runOnUiThread { startPick(accept, multiple, id) } },
     )
     private val loader = WebViewAssetLoader.Builder()
         .setDomain(DOMAIN)
         .addPathHandler("/app/", WebAssets(activity))
+        .addPathHandler("/picked/", WebViewAssetLoader.InternalStoragePathHandler(activity, pickedDir))
         .build()
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
