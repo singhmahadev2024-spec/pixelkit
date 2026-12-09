@@ -76,7 +76,18 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun openPermissionScreen() { _launch.tryEmit(c.apkInstaller.permissionIntent()); _state.value = UpdateState.Idle }
+    private var waitingForPermission: UpdateInfo? = null
+
+    fun openPermissionScreen() {
+        (_state.value as? UpdateState.NeedsPermission)?.let { waitingForPermission = it.info }
+        _launch.tryEmit(c.apkInstaller.permissionIntent()); _state.value = UpdateState.Idle
+    }
+
+    /** Called when the app returns to the front: if the person just allowed installs, carry on without another tap. */
+    fun resumeAfterPermission() {
+        val info = waitingForPermission ?: return
+        if (c.apkInstaller.canInstall()) { waitingForPermission = null; install(info) }
+    }
 
     fun cancel() { job?.cancel(); dismiss() }
 

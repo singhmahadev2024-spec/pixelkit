@@ -12,6 +12,7 @@ function loadLib(n) {
   }));
 }
 const loadLibs = (...n) => Promise.all(n.map(loadLib));
+/* any tool that needs to fetch something shows what it is doing */
 const libsFor = t => { const k = (t.id + ' ' + t.name).toLowerCase(), l = ['pdflib', 'pdfjs', 'jszip'];
   if (/excel|xls|csv/.test(k)) l.push('xlsx'); if (/word|docx|\bdoc\b/.test(k)) l.push('mammoth'); if (/ocr|text/.test(k)) l.push('tesseract'); return l; };
 const idle = f => (window.requestIdleCallback || (g => setTimeout(g, 1800)))(f);
@@ -33,9 +34,12 @@ const loadCanvas = async f => {
   try { b = await createImageBitmap(f, { imageOrientation: 'from-image' }); }
   catch (e) {
     if (!isHeic(f)) throw e;
-    await loadLib('heic');   // browsers that cannot open HEIC: decode it here
-    const r = await heic2any({ blob: f, toType: 'image/jpeg', quality: .95 });
-    b = await createImageBitmap(Array.isArray(r) ? r[0] : r);
+    PKBusy.start('Opening photo', 'Converting ' + f.name + ' (HEIC) so it can be edited…');
+    try {
+      await loadLib('heic');   // browsers that cannot open HEIC: decode it here
+      const r = await heic2any({ blob: f, toType: 'image/jpeg', quality: .95 });
+      b = await createImageBitmap(Array.isArray(r) ? r[0] : r);
+    } finally { PKBusy.end(); }
   }
   const c = mk(b.width, b.height);
   c.getContext('2d').drawImage(b, 0, 0);
@@ -617,19 +621,22 @@ async function run() {
   S.results.forEach(r => r.url && URL.revokeObjectURL(r.url));
   S.results = []; renderResults();
   const t = S.tool, o = { ...S.o }, bar = $('#bar'), t0 = performance.now(); let okRun = true, errMsg = ''; const failed = [];
+  await PKBusy.start(t.name, S.files.length + ' file(s). Processing on this device…');
   try {
+    PKBusy.set(null, 'Getting ready…');
     await loadLibs(...libsFor(t));
     if (t.run) {
-      const outs = await t.run(S.files, o, p => { bar.style.width = Math.min(99, p * 100) + '%'; });
+      const outs = await t.run(S.files, o, p => { bar.style.width = Math.min(99, p * 100) + '%'; PKBusy.set(Math.min(99, p * 100), 'Working…'); });
       S.results.push(...outs);
     } else if (t.multi) {
       const imgs = [];
-      for (let i = 0; i < S.files.length; i++) { bar.style.width = (i / S.files.length * 60) + '%'; imgs.push({ c: await loadCanvas(S.files[i]), f: S.files[i] }); await tick(); }
+      for (let i = 0; i < S.files.length; i++) { bar.style.width = (i / S.files.length * 60) + '%'; PKBusy.set(i / S.files.length * 60, 'Reading ' + (i + 1) + ' of ' + S.files.length + ': ' + S.files[i].name); imgs.push({ c: await loadCanvas(S.files[i]), f: S.files[i] }); await tick(); }
+      PKBusy.set(65, 'Combining ' + imgs.length + ' photos…'); await tick();
       const outs = await t.multiRun(imgs, o);
       outs.forEach(x => S.results.push({ ...x, before: S.files.reduce((a, f) => a + f.size, 0) }));
     } else {
       for (let i = 0; i < S.files.length; i++) {
-        const f = S.files[i]; bar.style.width = (i / S.files.length * 100) + '%'; await tick();
+        const f = S.files[i]; bar.style.width = (i / S.files.length * 100) + '%'; PKBusy.set(i / S.files.length * 100, 'File ' + (i + 1) + ' of ' + S.files.length + ': ' + f.name); await tick();
         try {
           const c = await loadCanvas(f), oo = { ...o };
           if (oo.fmt === 'auto') oo.fmt = /png|webp|gif|avif/.test(f.type) ? 'png' : 'jpg';
@@ -643,7 +650,7 @@ async function run() {
     }
   } catch (e) { console.error(e); okRun = false; errMsg = e.message || String(e); PKNotify.fail('Could not finish ' + t.name, errMsg, { help: PKNotify.explain(errMsg) }); }
   if (window.PK) { PK.run(t.id, S.section, okRun, performance.now() - t0, S.files.length, S.files.reduce((a, f) => a + f.size, 0)); if (!okRun) PK.error(errMsg, t.id); }
-  bar.style.width = '100%'; setTimeout(() => bar.style.width = '0', 600);
+  PKBusy.end(); bar.style.width = '100%'; setTimeout(() => bar.style.width = '0', 600);
   if (failed.length) PKNotify.fail(failed.length + ' of ' + S.files.length + ' file(s) could not be processed', failed.slice(0, 3).join('; '), { help: PKNotify.explain(failed[0]) });
   else if (okRun && S.results.length) PKNotify.ok('Done: ' + t.name, S.files.length + ' file(s) processed on this device. Nothing was uploaded.', { help: S.results.some(r => r.blob) ? 'Press Save to choose where to keep the result' + (window.Platform && Platform.saveLabel ? ' (now: ' + Platform.saveLabel() + ').' : '.') : '' , ms: 6000 });
   S.busy = false; updateRunState(); renderResults(((performance.now() - t0) / 1000).toFixed(1));

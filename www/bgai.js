@@ -22,12 +22,15 @@
   async function cacheGet(key) { try { const c = await caches.open(CACHE), r = await c.match(key); return r ? await r.arrayBuffer() : null; } catch { return null; } }
   async function cachePut(key, buf) { try { const c = await caches.open(CACHE); await c.put(key, new Response(buf)); } catch { } }
   async function download(m) {
+    let err; if (window.PKBusy) PKBusy.start('Downloading a component', 'This tool needs the internet once. Connecting…'); try { return await download2(m); } finally { if (window.PKBusy) PKBusy.end(); }
+  }
+  async function download2(m) {
     let err;
     for (const u of m.urls) {
       try {
         const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status);
         const total = +r.headers.get('content-length') || m.bytes, rd = r.body.getReader(), parts = []; let got = 0, shown = 0;
-        for (; ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; const pc = Math.floor(100 * got / total / 10) * 10; if (pc > shown) { shown = pc; say(`Downloading the high-quality model… ${Math.min(100, pc)}%`); } }
+        for (; ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; const pc = Math.floor(100 * got / total / 10) * 10; if (pc > shown) { shown = pc; say(`Downloading the high-quality model… ${Math.min(100, pc)}%`); } if (window.PKBusy) PKBusy.set(100 * got / total, 'Downloading the high-quality background model (needs internet, one time only): ' + Math.round(got / 1048576) + ' of ' + Math.round(total / 1048576) + ' MB'); }
         const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
         if (got < m.bytes * .9) throw new Error('incomplete download');
         return buf.buffer;
