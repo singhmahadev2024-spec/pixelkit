@@ -25,6 +25,7 @@
         }
         files.push(new File(parts, f.name || 'file', { type: f.type || '' }));
       }
+      if (window.PKNotify) PKNotify.info('Received ' + files.length + ' file(s) from your device', files.map(f => f.name + ' (' + Math.round(f.size / 1024) + ' KB)').join(', '), { ms: 3500 });
       if (w.done) { w.done(files); return; }
       const dt = new DataTransfer();
       files.forEach(f => dt.items.add(f));

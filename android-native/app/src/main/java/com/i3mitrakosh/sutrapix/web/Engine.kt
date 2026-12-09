@@ -85,7 +85,7 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
                 d.clipData?.let { c -> for (i in 0 until c.itemCount) uris.add(c.getItemAt(i).uri) }
                 if (uris.isEmpty()) d.data?.let { uris.add(it) }
             }
-            if (uris.isEmpty()) { pickDone(id, "[]", null); return@registerForActivityResult }
+            if (uris.isEmpty()) { pickDone(id, null, if (r.resultCode == android.app.Activity.RESULT_OK) "The file app returned no file (code ${r.resultCode}). Try choosing from Files > Recent or Downloads." else null); return@registerForActivityResult }
             Thread {
                 try {
                     val arr = org.json.JSONArray()
@@ -119,7 +119,7 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
             if (ok && f != null && f.length() > 0) {
                 val arr = org.json.JSONArray().put(org.json.JSONObject().put("file", f.name).put("name", f.name).put("type", "image/jpeg").put("size", f.length()))
                 pickDone(id, arr.toString(), null)
-            } else pickDone(id, "[]", null)
+            } else pickDone(id, null, if (ok) "The camera app returned an empty photo. Try again." else null)
         }
     private var shotAfterPerm: String? = null
     private val camAsk = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -164,14 +164,14 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
     private fun startPick(accept: String, multiple: Boolean, id: String) {
         askNotifications()
         val types = accept.split(',').map { it.trim() }.filter { it.contains('/') }.ifEmpty { listOf("*/*") }
-        val i = Intent(Intent.ACTION_GET_CONTENT).apply {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = if (types.size == 1) types[0] else "*/*"
             if (types.size > 1) putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray())
             putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple)
         }
         pickId = id
-        try { picker.launch(Intent.createChooser(i, null)) }
+        try { picker.launch(i) }
         catch (e: Throwable) { pickId = null; pickDone(id, null, "No file picker found on this device") }
     }
 
