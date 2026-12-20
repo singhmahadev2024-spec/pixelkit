@@ -6,7 +6,7 @@
   const shots = []; let page, live, handle = null, grid, camBox, startBtn, count;
 
   const ACTIONS = [
-    ['Passport photo', 'bgs', 'bs-passport'], ['New background', 'bgs', 'bs-library'], ['Touch up', 'bgs', 'bs-beauty'], ['Edit: crop', 'img', 'crop'], ['Edit: rotate', 'img', 'rotate'], ['Edit: brightness & colour', 'img', 'adjust'], ['Edit: add text', 'img', 'text'], ['Edit: border', 'img', 'border'], ['Make PDF', 'img', 'pdf'], ['Compress', 'img', 'compress'],
+    ['Passport photo', 'bgs', 'bs-passport'], ['New background', 'bgs', 'bs-library'], ['Touch up', 'bgs', 'bs-beauty'], ['Make PDF', 'img', 'pdf'], ['Compress', 'img', 'compress'],
   ];
   function send(sec, tool, files) { hidePage(); window.__pkGo(sec); try { selectTool(tool); } catch (e) { } addFiles(files); scrollTo(0, 0); PKNotify.ok(files.length + ' photo(s) sent', 'Choose your options, then press the button below.', { ms: 4500 }); }
 
@@ -22,6 +22,9 @@
     shots.forEach((s, i) => {
       const card = h('div', 'cp-card'), img = h('img'); img.src = s.url; img.alt = 'Photo ' + (i + 1);
       const row = h('div', 'cp-acts');
+      const ed = h('button', 'cp-b cp-edit', 'Edit photo'); ed.type = 'button'; ed.style.cssText = 'background:#d9691a;color:#fff;font-weight:700;border-color:#d9691a';
+      ed.onclick = async () => { const f = await PKEdit.open(s.f); if (f) { URL.revokeObjectURL(s.url); s.f = f; s.url = URL.createObjectURL(f); draw(); PKNotify.ok('Photo edited', 'Saved in this list. Use Save to device to keep it.', { ms: 3500 }); } };
+      row.append(ed);
       ACTIONS.forEach(([n, sec, tool]) => { const b = h('button', 'cp-b', n); b.type = 'button'; b.onclick = () => send(sec, tool, [s.f]); row.append(b); });
       const sv = h('button', 'cp-b cp-save', 'Save to device'); sv.type = 'button'; sv.onclick = async () => { const r = await Platform.save(s.f, s.f.name, { tool: 'camera' }); if (r.ok) PKSaved(s.f.name, s.f.size, r); else if (!r.canceled) PKNotify.fail('Could not save ' + s.f.name, r.error || '', { help: PKNotify.explain(r.error, 'save') }); };
       const rm = h('button', 'cp-b cp-del', 'Delete'); rm.type = 'button'; rm.onclick = () => { URL.revokeObjectURL(s.url); shots.splice(i, 1); draw(); };
