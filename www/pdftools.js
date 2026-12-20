@@ -59,14 +59,18 @@ async function extractPages(src, idx) {
   (await out.copyPages(src, idx)).forEach(p => out.addPage(p));
   return pdfBlob(await out.save());
 }
+/** a PDF with an /Encrypt entry in its trailer needs a password before most tools can read it */
+async function isLocked(f) {
+  try { const t = new TextDecoder('latin1').decode(new Uint8Array(await f.slice(Math.max(0, f.size - 4096)).arrayBuffer())); return /\/Encrypt\s+\d+\s+\d+\s+R|\/Encrypt\s*<</.test(t) || /\/Encrypt\b/.test(new TextDecoder('latin1').decode(new Uint8Array(await f.slice(0, 2048).arrayBuffer()))); } catch { return false; }
+}
 /** Run fn for every PDF in the list, collecting results; failures become text cards. */
-async function each(files, prog, fn) {
+async function each(files, prog, fn, allowLocked) {
   const pdfs = files.filter(isPdfFile);
   if (!pdfs.length) throw new Error('Add at least one PDF file');
   const out = [];
   for (let i = 0; i < pdfs.length; i++) {
     prog(i / pdfs.length); await tick();
-    try { out.push(...[].concat(await fn(pdfs[i], i))); } catch (e) { console.error(e); out.push({ text: pdfs[i].name + ': failed (' + (e.message || e) + ')' }); }
+    try { if (!allowLocked && await isLocked(pdfs[i])) throw new Error('This PDF is password-protected. Open "Unlock PDF" first, enter the password, then use the unlocked copy here'); out.push(...[].concat(await fn(pdfs[i], i))); } catch (e) { console.error(e); out.push({ text: pdfs[i].name + ': failed (' + (e.message || e) + ')' }); }
   }
   return out;
 }
@@ -119,6 +123,12 @@ add({
   fields: [kbPreset, { k: 'kb', label: 'Target size (KB)', type: 'number', def: 200, min: 5, hide: o => o.mode === 'keep' },
     { k: 'mode', label: 'Method', type: 'select', def: 'smart', options: [['smart', 'Exact size, keep text selectable (recommended)'], ['target', 'Exact size (pages are re-rendered as images)'], ['keep', 'Keep text selectable (light clean-up, may not shrink much)']] },
     note('Exact size mode works on scanned pages and photos best. Text stays visible but is no longer selectable.')],
+  dynamic: async files => {
+    const f = files[0]; if (!f) return []; const kb = Math.round(f.size / 1024);
+    if (!S.kbTouched && kb > 600) S.o.kb = Math.max(200, Math.round(kb * .5 / 100) * 100);
+    const now = +S.o.kb || 200;
+    return [{ k: 'note-pdfkb', type: 'note', label: 'Your PDF is ' + (kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB') + '. ' + (now < kb * .1 ? 'Squeezing it to ' + now + ' KB will make pages look soft. Raise the number for sharper pages.' : 'This target keeps pages readable.') }];
+  },
   async run(files, o, prog) {
     return each(files, prog, async f => {
       if (o.mode === 'keep') return outPdf(f, '_optimised', pdfBlob(await (await loadDoc(f)).save({ useObjectStreams: true })));
@@ -150,6 +160,7 @@ add({
     { k: 'kb', label: 'Compress result to (KB, 0 = off)', type: 'number', def: 0, min: 0 }],
   async run(files, o, prog) {
     if (!files.length) throw new Error('Add PDFs or images');
+    for (const f of files.filter(isPdfFile)) if (await isLocked(f)) throw new Error(f.name + ' is password-protected. Open "Unlock PDF" first, then merge the unlocked copy');
     const out = await PL.PDFDocument.create();
     for (let i = 0; i < files.length; i++) {
       const f = files[i]; prog(i / files.length * .8); await tick();
@@ -273,7 +284,7 @@ add({
 /* Convert from PDF */
 add({
   id: 'p-jpg', group: 'Convert from PDF', name: 'PDF to JPG / PNG', desc: 'Save pages as images (select several files or pages, then download all as ZIP).',
-  fields: [{ k: 'dpi', label: 'Resolution', type: 'select', def: '150', options: [['72', '72 DPI (small)'], ['110', '110 DPI'], ['150', '150 DPI'], ['200', '200 DPI'], ['300', '300 DPI (print)']] },
+  fields: [{ k: 'dpi', label: 'Resolution', type: 'select', def: '200', options: [['72', '72 DPI (small)'], ['110', '110 DPI'], ['150', '150 DPI'], ['200', '200 DPI'], ['300', '300 DPI (print)']] },
     { k: 'fmt', label: 'Format', type: 'select', def: 'jpg', options: [['jpg', 'JPG'], ['png', 'PNG']] }, F.q, pagesField()],
   async run(files, o, prog) {
     return each(files, prog, async f => {
@@ -347,8 +358,8 @@ add({
     return each(files, prog, async f => {
       const doc = await openJs(f, o.pw || undefined), items = [];
       for (let i = 1; i <= doc.numPages; i++) { const r = await renderWithText(doc, i, +o.dpi / 72); items.push({ ...r, c: r.c }); prog(i / doc.numPages); await tick(); }
-      return outPdf(f, '_unlocked', await buildRasterPdf(items, .9));
-    });
+      return outPdf(f, '_unlocked', await buildRasterPdf(items, .94));
+    }, true);
   }
 });
 

@@ -150,6 +150,13 @@ const TOOLS = [
   {
     id: 'compress', group: 'Size', name: 'Compress to KB', desc: 'Shrink images to an exact maximum size (e.g. 50 KB for forms).',
     fields: [{ k: 'kb', label: 'Target size (KB)', type: 'number', def: 50, min: 1 }, { ...F.pri, hide: null }, F.fmt('jpg'), F.dpi],
+    dynamic: async files => {
+      const f = files[0]; if (!f) return [];
+      const kb = Math.round(f.size / 1024), want = +S.o.kb || 50;
+      if (!S.kbTouched && kb > 400) S.o.kb = Math.max(100, Math.round(kb * .4 / 50) * 50);   // a sensible start instead of crushing a big photo to 50 KB
+      const now = +S.o.kb || want;
+      return [{ k: 'note-kbhint', type: 'note', label: 'Your photo is ' + (kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB') + '. ' + (now < kb * .08 ? 'A target of ' + now + ' KB is very small for it, so the picture will look soft. Use a larger number for a sharper photo, or keep it only if the portal demands it.' : 'This target keeps it sharp. Lower it only if the portal asks for less.') }];
+    },
     async one(c) { return c; }
   },
   {
@@ -319,8 +326,8 @@ const TOOLS = [
     id: 'pdf', section: 'both', group: 'Convert', name: 'Images to PDF', desc: 'Combine all images into one PDF, one per page.', multi: true,
     fields: [{ k: 'page', label: 'Page size', type: 'select', def: 'a4', options: [['a4', 'A4'], ['letter', 'US Letter'], ['fit', 'Same as image']] },
       { k: 'mm', label: 'Margin (mm)', type: 'number', def: 10, min: 0, hide: o => o.page === 'fit' },
-      { k: 'q', label: 'Image quality', type: 'range', min: 30, max: 100, def: 80 },
-      { k: 'maxpx', label: 'Max image side (px, 0 = keep)', type: 'number', def: 2000, min: 0 }],
+      { k: 'q', label: 'Image quality', type: 'range', min: 30, max: 100, def: 92 },
+      { k: 'maxpx', label: 'Max image side (px, 0 = keep)', type: 'number', def: 3200, min: 0 }],
     async multiRun(imgs, o) {
       const pages = [];
       for (const { c } of imgs) {
@@ -436,7 +443,7 @@ function setSection(sec) {
 function selectTool(id) {
   S.tool = TOOLS.find(t => t.id === id);
   if (!S.tool.base) S.tool.base = S.tool.fields.slice();
-  S.o = {};
+  S.o = {}; S.kbTouched = false;
   S.tool.fields = S.tool.base.slice(); S.tool.fields.forEach(f => S.o[f.k] = f.def);
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('on', b.id === 'nav-' + id));
   $('#tool-title').textContent = S.tool.title || S.tool.name;
@@ -459,7 +466,7 @@ function renderOptions() {
   const setVal = (k, v) => { S.o[k] = v; const r = refs.find(x => x.f.k === k); if (r && r.input && r.input.tagName) r.input.value = v; if (r && r.out) r.out.textContent = v; };
   S.set = setVal;
   const refresh = () => refs.forEach(r => r.node.hidden = !!(r.f.hide && r.f.hide(S.o)));
-  const changed = (f, v, out) => { S.o[f.k] = v; if (out) out.textContent = v; if (f.apply) f.apply(v, setVal); refresh(); if (S.tool.preview) drawCrop(); };
+  const changed = (f, v, out) => { S.o[f.k] = v; if (f.k === 'kb') { S.kbTouched = true; } if (out) out.textContent = v; if (f.apply) f.apply(v, setVal); refresh(); if (S.tool.preview) drawCrop(); };
   const fbox = (f, input, out) => { const sp = el('span', { className: 'fl', textContent: f.label }); if (out) sp.append(' ', out); return el('label', { className: 'fbox' + (f.wide ? ' wide' : '') }, sp, input); };
   let row = null, rowKey = null;
   S.tool.fields.forEach(f => {
