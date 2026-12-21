@@ -28,8 +28,26 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
     /** Intents the activity should start (installer, permission screen). */
     val launch: SharedFlow<Intent> = _launch.asSharedFlow()
     private var job: Job? = null
+    private var lastApk: java.io.File? = null
+    private var lastInfo: UpdateInfo? = null
+    private var fallbackTried = false
+    private var savedAt: String? = null
     init {
-        viewModelScope.launch { com.i3mitrakosh.sutrapix.data.InstallEvents.results.collect { msg -> if (_state.value is UpdateState.Installing) _state.value = if (msg == null) UpdateState.Idle else UpdateState.Failed(msg) } }
+        viewModelScope.launch {
+            com.i3mitrakosh.sutrapix.data.InstallEvents.results.collect { (code, msg) ->
+                if (_state.value !is UpdateState.Installing) return@collect
+                if (msg == null) { _state.value = UpdateState.Idle; return@collect }
+                val apk = lastApk
+                val cancelled = code == android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED
+                if (!cancelled && !fallbackTried && apk != null) {
+                    // some phones refuse session installs: try Android's own install screen once
+                    fallbackTried = true
+                    if (runCatching { _launch.tryEmit(c.apkInstaller.installPackageIntent(apk)) }.getOrDefault(false)) return@collect
+                }
+                val where = savedAt?.let { "\n\nThe update file is saved in " + it + ". Open it from the Files app and tap Install." } ?: ""
+                _state.value = UpdateState.Failed(msg + where)
+            }
+        }
     }
 
     /**
@@ -69,6 +87,8 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
         job = viewModelScope.launch {
             try {
                 val apk = c.apkInstaller.download(info.apkUrl) { d, t -> _state.value = UpdateState.Downloading(info, d, if (t > 0) t else info.sizeBytes) }
+                lastApk = apk; lastInfo = info; fallbackTried = false
+                savedAt = c.apkInstaller.saveToDownloads(apk, "Sutrapix-" + info.version + ".apk")
                 _state.value = UpdateState.Installing(info)
                 try { c.apkInstaller.installSession(apk) } catch (e: Exception) { _launch.tryEmit(c.apkInstaller.installIntent(apk)) }
             } catch (e: CancellationException) {

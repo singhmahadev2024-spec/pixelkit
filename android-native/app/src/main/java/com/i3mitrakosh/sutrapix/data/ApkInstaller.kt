@@ -32,6 +32,29 @@ class ApkInstaller(private val context: Context) {
      * Installs through Android's PackageInstaller (a session owned by this app) instead of an ACTION_VIEW link,
      * which some phones hand to Google Play. Android still asks the person to confirm; the receiver opens that screen.
      */
+    /** The system's dedicated install screen (not a generic link), for phones whose session installer refuses. */
+    fun installPackageIntent(apk: File): Intent {
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", apk)
+        @Suppress("DEPRECATION")
+        return Intent(Intent.ACTION_INSTALL_PACKAGE).setData(uri).putExtra(Intent.EXTRA_RETURN_RESULT, false)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    /** Keeps a copy in Downloads/Sutrapix so the update can always be opened by hand from the Files app. Returns where it is, or null. */
+    suspend fun saveToDownloads(apk: File, name: String): String? = withContext(Dispatchers.IO) {
+        if (Build.VERSION.SDK_INT < 29) return@withContext null
+        runCatching {
+            val v = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/vnd.android.package-archive")
+                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download/Sutrapix")
+            }
+            val uri = context.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: return@runCatching null
+            context.contentResolver.openOutputStream(uri)?.use { o -> apk.inputStream().use { it.copyTo(o) } }
+            "Downloads/Sutrapix/" + name
+        }.getOrNull()
+    }
+
     suspend fun installSession(apk: File) = withContext(Dispatchers.IO) {
         val pi = context.packageManager.packageInstaller
         val params = android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL)

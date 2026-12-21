@@ -18,7 +18,7 @@ class InstallReceiver : BroadcastReceiver() {
                 val confirm = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java) else intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                 confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { runCatching { context.startActivity(it) } }
             }
-            PackageInstaller.STATUS_SUCCESS -> InstallEvents.results.tryEmit(null)
+            PackageInstaller.STATUS_SUCCESS -> InstallEvents.results.tryEmit(0 to null)
             else -> {
                 val msg = when (status) {
                     PackageInstaller.STATUS_FAILURE_ABORTED -> "The install was cancelled. Tap Update now to try again, then choose Install on the Android screen."
@@ -29,7 +29,7 @@ class InstallReceiver : BroadcastReceiver() {
                     PackageInstaller.STATUS_FAILURE_STORAGE -> "There is not enough free space. Free some storage and try again."
                     else -> intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ("Android reported code " + status)
                 }
-                InstallEvents.results.tryEmit(msg)
+                InstallEvents.results.tryEmit(status to msg + " [" + (intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "code " + status) + "]")
                 note(context, "Update was not installed", msg)
             }
         }
