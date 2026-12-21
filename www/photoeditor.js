@@ -207,7 +207,7 @@
           panel.append(slider('Straighten', -15, 15, 0, v => { tilt = v; paintTilt(); }, '°'), btn('Apply straighten', applyTilt));
         } else if (tab === 'adjust') {
           row.append(slider('Brightness', 40, 180, adj.b, v => { adj.b = v; paintSoon(); }, '%'), slider('Contrast', 40, 180, adj.c, v => { adj.c = v; paintSoon(); }, '%'), slider('Colour', 0, 200, adj.s, v => { adj.s = v; paintSoon(); }, '%'));
-          { const r3 = h('div', 'pe-row'); r3.append(withIcon(btn('', () => { adj.b = 106; adj.c = 112; adj.s = 115; paint(); panelFor(); }), 'wand', 'Auto enhance'), withIcon(btn('', () => { bake(x => { x.drawImage(cur, 0, 0); }); sharpen(.6); paint(); }), 'sharp', 'Sharpen'), withIcon(btn('', () => { adj.b = adj.c = adj.s = 100; paint(); panelFor(); }), 'left', 'Reset')); panel.append(r3, withIcon(btn('', () => { bakeFilter(); paint(); }, true), 'check', 'Apply')); }
+          { const r3 = h('div', 'pe-row'); r3.append(withIcon(btn('', () => { adj.b = 106; adj.c = 112; adj.s = 115; paint(); panelFor(); }), 'wand', 'Auto enhance'), withIcon(btn('', () => { bake(x => { x.drawImage(cur, 0, 0); }); sharpen(.6); paint(); }), 'sharp', 'Sharpen'), withIcon(btn('', () => { adj.b = adj.c = adj.s = 100; paint(); panelFor(); }), 'left', 'Reset')); const r4 = h('div', 'pe-row'); [['Auto levels', autoLevels], ['Vignette', vignette], ['Smooth skin', smoothSkin], ['Lift shadows', liftShadows]].forEach(([n, f]) => { const b = btn(n, () => { f(); paint(); }); r4.append(b); }); panel.append(r3, r4, withIcon(btn('', () => { bakeFilter(); paint(); }, true), 'check', 'Apply')); }
         } else if (tab === 'filters') {
           { const strip = h('div', 'pe-strip'), sm = mk(64, 64), sx = sm.getContext('2d'), sc = Math.max(64 / cur.width, 64 / cur.height); FILTERS.forEach(([n, f]) => { const t = h('button', 'pe-th' + (filter === f ? ' on' : '')); t.type = 'button'; const c = mk(64, 64), cx = c.getContext('2d'); cx.filter = f || 'none'; cx.drawImage(cur, (64 - cur.width * sc) / 2, (64 - cur.height * sc) / 2, cur.width * sc, cur.height * sc); t.append(c, h('span', '', n)); t.onclick = () => { filter = f; paintSoon(); strip.querySelectorAll('.pe-th').forEach(x => x.classList.toggle('on', x === t)); }; strip.append(t); }); panel.append(strip); }
           panel.append(withIcon(btn('', () => { bakeFilter(); paint(); }, true), 'check', 'Apply filter'));
@@ -223,7 +223,7 @@
           const sw = h('div', 'pe-row pe-sw'); SW.forEach(([n, c]) => { const b = h('button', 'pe-chip' + (bgCol === c ? ' on' : '')); b.type = 'button'; b.title = n; b.setAttribute('aria-label', n); b.style.cssText = 'width:44px;padding:0;background:' + c; b.onclick = () => { bgCol = c; setBackdrop(c); }; sw.append(b); });
           const custom = color(bgCol, v => { bgCol = v; }); custom.title = 'Pick any colour'; custom.onchange = () => setBackdrop(bgCol); sw.append(custom);
           panel.append(h('div', 'pe-hint', 'Tap a colour to put it behind the person. The first time, the app cuts the person out (works offline after the one-time model download).'), sw,
-            withIcon(btn('', () => setBackdrop(bgCol, true), false), 'check', 'Fill see-through areas only'));
+            withIcon(btn('', () => setBackdrop(bgCol, true), false), 'check', 'Fill see-through areas only'), withIcon(btn('', () => setBackdrop(null), false), 'sharp', 'Blur background'));
         } else if (tab === 'border') {
           let bw = 4, bc = '#ffffff';
           row.append(color(bc, v => bc = v)); panel.append(slider('Thickness', 1, 20, bw, v => bw = v, '%'), btn('Add border', () => bake((x, o) => { const t = Math.round(Math.min(cur.width, cur.height) * bw / 100); x.drawImage(cur, 0, 0); x.lineWidth = t * 2; x.strokeStyle = bc; x.strokeRect(0, 0, cur.width, cur.height); paintAfter(); }), true), btn('Add frame around photo', () => { const t = Math.round(Math.min(cur.width, cur.height) * bw / 100); push(); const o = mk(cur.width + 2 * t, cur.height + 2 * t), x = o.getContext('2d'); x.fillStyle = bc; x.fillRect(0, 0, o.width, o.height); x.drawImage(cur, t, t); cur = o; paint(); }));
@@ -238,9 +238,9 @@
       const paintAfter = () => setTimeout(paint, 0);
       function rot(d) { bake((x, o) => { o.width = cur.height; o.height = cur.width; const y = o.getContext('2d'); y.translate(o.width / 2, o.height / 2); y.rotate(d * Math.PI / 180); y.drawImage(cur, -cur.width / 2, -cur.height / 2); }); crop = null; paint(); }
       function flip(hz) { bake(x => { x.translate(hz ? cur.width : 0, hz ? 0 : cur.height); x.scale(hz ? -1 : 1, hz ? 1 : -1); x.drawImage(cur, 0, 0); }); paint(); }
-      let bgCol = '#ffffff', subj = null, subjOf = null, bgOut = null;
+      let bgCol = '#ffffff', subj = null, subjOf = null, bgOut = null, base0 = null;
       async function setBackdrop(col, onlyAlpha) {
-        const fill = sub => { const o = mk(sub.width, sub.height), x = o.getContext('2d'); x.fillStyle = col; x.fillRect(0, 0, o.width, o.height); x.drawImage(sub, 0, 0); return o; };
+        const base = cur, fill = sub => { const o = mk(sub.width, sub.height), x = o.getContext('2d'); if (col) { x.fillStyle = col; x.fillRect(0, 0, o.width, o.height); } else { x.filter = 'blur(' + Math.max(4, Math.max(o.width, o.height) / 90) + 'px)'; x.drawImage(base0 || base, 0, 0); x.filter = 'none'; } x.drawImage(sub, 0, 0); return o; };
         try {
           if (onlyAlpha) { push(); cur = fill(cur); bgOut = null; paint(); panelFor(); return; }
           if (!(cur === bgOut && subj)) {
@@ -249,7 +249,7 @@
             try {
               const m = await BGAI.mask(cur), s2 = mk(cur.width, cur.height), x = s2.getContext('2d'); x.drawImage(cur, 0, 0); x.globalCompositeOperation = 'destination-in'; x.drawImage(m, 0, 0); subj = s2;
             } finally { if (window.PKBusy) PKBusy.end(); }
-            push();
+            base0 = cur; push();
           }
           cur = bgOut = fill(subj); paint(); panelFor();
         } catch (e) { window.PKNotify ? PKNotify.fail('Could not change the backdrop', e.message || String(e)) : alert(e.message); }
@@ -257,6 +257,23 @@
       let tilt = 0;
       function paintTilt() { paint(); vx.save(); vx.fillStyle = '#14110d'; vx.fillRect(0, 0, view.width, view.height); vx.translate(view.width / 2, view.height / 2); vx.rotate(tilt * Math.PI / 180); const s = 1 + Math.abs(tilt) * .03; vx.scale(s, s); vx.drawImage(cur, -view.width / 2, -view.height / 2, view.width, view.height); vx.restore(); }
       function applyTilt() { if (!tilt) return; const t = tilt; bake((x, o) => { x.translate(o.width / 2, o.height / 2); x.rotate(t * Math.PI / 180); const s = 1 + Math.abs(t) * .03; x.scale(s, s); x.drawImage(cur, -o.width / 2, -o.height / 2); }); tilt = 0; paint(); panelFor(); }
+      function autoLevels() {
+        bake(x => { x.drawImage(cur, 0, 0); });
+        const w = cur.width, hh = cur.height, x = cur.getContext('2d'), im = x.getImageData(0, 0, w, hh), d = im.data, hist = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)];
+        for (let i = 0; i < d.length; i += 16) { hist[0][d[i]]++; hist[1][d[i + 1]]++; hist[2][d[i + 2]]++; }
+        const tot = d.length / 16, lut = hist.map(hs => { let a = 0, lo = 0, hi = 255; for (let v = 0; v < 256; v++) { a += hs[v]; if (a > tot * .005) { lo = v; break; } } a = 0; for (let v = 255; v >= 0; v--) { a += hs[v]; if (a > tot * .005) { hi = v; break; } } const L = new Uint8ClampedArray(256), sp = Math.max(40, hi - lo); for (let v = 0; v < 256; v++) L[v] = (v - lo) * 255 / sp; return L; });
+        for (let i = 0; i < d.length; i += 4) { d[i] = lut[0][d[i]]; d[i + 1] = lut[1][d[i + 1]]; d[i + 2] = lut[2][d[i + 2]]; }
+        x.putImageData(im, 0, 0);
+      }
+      function vignette() {
+        bake(x => { x.drawImage(cur, 0, 0); const w = cur.width, hh = cur.height, g = x.createRadialGradient(w / 2, hh / 2, Math.min(w, hh) * .35, w / 2, hh / 2, Math.hypot(w, hh) / 2); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)'); x.fillStyle = g; x.fillRect(0, 0, w, hh); });
+      }
+      function smoothSkin() {
+        bake(x => { x.drawImage(cur, 0, 0); x.globalAlpha = .55; x.filter = 'blur(' + Math.max(1.5, Math.max(cur.width, cur.height) / 600) + 'px) saturate(1.05)'; x.drawImage(cur, 0, 0); x.filter = 'none'; x.globalAlpha = 1; });
+      }
+      function liftShadows() {
+        bake(x => { x.drawImage(cur, 0, 0); x.globalAlpha = .3; x.globalCompositeOperation = 'screen'; x.filter = 'brightness(1.1) contrast(.85)'; x.drawImage(cur, 0, 0); x.filter = 'none'; x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; });
+      }
       function sharpen(a) {
         const w = cur.width, hh = cur.height, x = cur.getContext('2d'), src = x.getImageData(0, 0, w, hh), s = src.data, d = new Uint8ClampedArray(s), r = w * 4;
         for (let y = 1; y < hh - 1; y++) { let p = y * r + 4; for (let i = 1; i < w - 1; i++, p += 4) { for (let k = 0; k < 3; k++) { const q = p + k; d[q] = s[q] + a * (4 * s[q] - s[q - 4] - s[q + 4] - s[q - r] - s[q + r]); } } }
