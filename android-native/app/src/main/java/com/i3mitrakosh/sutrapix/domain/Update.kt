@@ -11,6 +11,7 @@ sealed interface UpdateState {
     data class Available(val info: UpdateInfo) : UpdateState
     data class Downloading(val info: UpdateInfo, val done: Long, val total: Long) : UpdateState
     data class NeedsPermission(val info: UpdateInfo) : UpdateState
+    data class Installing(val info: UpdateInfo) : UpdateState
     data object OfflineModeBlocked : UpdateState
     data class Failed(val message: String) : UpdateState
 }

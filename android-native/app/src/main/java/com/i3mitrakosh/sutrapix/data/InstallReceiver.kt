@@ -18,8 +18,20 @@ class InstallReceiver : BroadcastReceiver() {
                 val confirm = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java) else intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                 confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { runCatching { context.startActivity(it) } }
             }
-            PackageInstaller.STATUS_SUCCESS -> Unit
-            else -> note(context, "Update was not installed", intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ("Android reported code " + status))
+            PackageInstaller.STATUS_SUCCESS -> InstallEvents.results.tryEmit(null)
+            else -> {
+                val msg = when (status) {
+                    PackageInstaller.STATUS_FAILURE_ABORTED -> "The install was cancelled. Tap Update now to try again, then choose Install on the Android screen."
+                    PackageInstaller.STATUS_FAILURE_BLOCKED -> "Android blocked the install, usually Google Play Protect or a device rule. Open Play Store > your profile > Play Protect > Settings, and either turn off app scanning for a minute or choose Install anyway, then try again."
+                    PackageInstaller.STATUS_FAILURE_CONFLICT -> "Another copy of Sutrapix signed with a different key is installed. Uninstall Sutrapix once (your saved files stay in Downloads), then install the new version."
+                    PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "This update does not fit this phone."
+                    PackageInstaller.STATUS_FAILURE_INVALID -> "The downloaded file was damaged. Try again on a steadier connection."
+                    PackageInstaller.STATUS_FAILURE_STORAGE -> "There is not enough free space. Free some storage and try again."
+                    else -> intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ("Android reported code " + status)
+                }
+                InstallEvents.results.tryEmit(msg)
+                note(context, "Update was not installed", msg)
+            }
         }
     }
 

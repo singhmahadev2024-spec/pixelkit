@@ -17,7 +17,7 @@
 .pe-wrap canvas{display:block;background:repeating-conic-gradient(#3a342b 0 25%,#2b2620 0 50%) 0 0/16px 16px;touch-action:none}
 .pe-crop{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.55);touch-action:none}
 .pe-crop i{position:absolute;width:30px;height:30px;background:#d9691a;border:2px solid #fff;border-radius:50%;margin:-15px 0 0 -15px;touch-action:none}
-.pe-panel{background:#1d1914;padding:8px 10px;display:grid;gap:8px;max-height:36dvh;max-height:36vh;overflow:auto;flex:none}
+.pe-panel{background:#1d1914;padding:8px 10px;display:grid;gap:8px;overflow:auto;flex:none;align-content:start}
 .pe-tabs{flex:none}.pe-top{flex:none}
 .pe-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .pe-row label{display:grid;grid-template-columns:96px 1fr 42px;gap:8px;align-items:center;width:100%}
@@ -29,6 +29,13 @@
 .pe-tabs button{flex:0 0 auto;min-height:48px;padding:0 14px;border:0;background:none;border-bottom:3px solid transparent;color:#cfc6b6}
 .pe-tabs button.on{color:#fff;border-bottom-color:#d9691a;font-weight:700}
 .pe-hint{font-size:12px;opacity:.75}
+.pe-grab{flex:none;height:26px;display:flex;align-items:center;justify-content:center;background:#1d1914;border-radius:16px 16px 0 0;touch-action:none;cursor:ns-resize;margin-top:-8px;position:relative;z-index:2}
+.pe-grab i{display:block;width:44px;height:5px;border-radius:3px;background:#6d6354}
+.pe-panel.shut{padding-top:0;padding-bottom:0;overflow:hidden}
+.pe-panel .pe-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pe-panel .pe-row>input[type=text],.pe-panel .pe-row>label{grid-column:1/-1}
+.pe-panel>.pe-bt,.pe-panel>.pe-strip{width:100%}
+.pe-panel .pe-row.pe-sw{display:flex;gap:10px;flex-wrap:wrap}
 @media (max-width:420px){.pe-top b{visibility:hidden}}
 .pe-bt,.pe-chip,.pe-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:6px;touch-action:manipulation}
 .pe-tabs{display:grid!important;grid-template-columns:repeat(8,minmax(0,1fr));overflow:visible}.pe-tabs button{min-width:0;flex-direction:column;gap:2px;font-size:10px;padding:4px 0;white-space:nowrap}.pe-tabs button svg{width:20px;height:20px}
@@ -86,7 +93,15 @@
       const hold = on => { peek = on; if (on) { const sv = cur; cur = orig; paint(); cur = sv; } else paint(); };
       cmp.onpointerdown = e => { e.preventDefault(); hold(true); }; cmp.onpointerup = cmp.onpointerleave = cmp.onpointercancel = () => { if (peek) hold(false); };
       const panel = h('div', 'pe-panel'), tabsEl = h('div', 'pe-tabs');
-      root.append(top, stage, panel, tabsEl); document.body.append(root);
+      /* the tool sheet: drag the handle up for a tall vertical list, down to hide it and see the whole photo */
+      const grab = h('div', 'pe-grab'); grab.append(h('i')); grab.setAttribute('role', 'separator'); grab.setAttribute('aria-label', 'Drag to resize the tools');
+      const SNAPS = [0, .34, .62]; let snap = 1;
+      const setSheet = (frac, anim) => { panel.style.transition = anim ? 'height .18s' : 'none'; panel.style.height = Math.round(root.clientHeight * frac) + 'px'; panel.classList.toggle('shut', frac < .05); grab.dataset.open = frac < .05 ? '0' : '1'; };
+      let gy = 0, gh = 0, gd = false;
+      grab.onpointerdown = e => { gd = true; gy = e.clientY; gh = panel.getBoundingClientRect().height; grab.setPointerCapture(e.pointerId); e.preventDefault(); };
+      grab.onpointermove = e => { if (!gd) return; const f = Math.max(0, Math.min(.72, (gh + gy - e.clientY) / root.clientHeight)); setSheet(f, false); paintSoon(); };
+      grab.onpointerup = grab.onpointercancel = e => { if (!gd) return; gd = false; const f = panel.getBoundingClientRect().height / root.clientHeight; snap = SNAPS.reduce((b, v, i) => Math.abs(v - f) < Math.abs(SNAPS[b] - f) ? i : b, 0); if (Math.abs(e.clientY - gy) < 6) snap = snap === 0 ? 1 : snap === 1 ? 2 : 1; setSheet(SNAPS[snap], true); setTimeout(paint, 200); };
+      root.append(top, stage, grab, panel, tabsEl); document.body.append(root); setSheet(SNAPS[snap], false);
       const vx = view.getContext('2d');
 
       const push = () => { undo.push(clone(cur)); if (undo.length > 8) undo.shift(); redo.length = 0; sync(); };
@@ -198,7 +213,7 @@
           row.append(ti, color(textOpts.col, v => textOpts.col = v));
           panel.append(slider('Size', 3, 20, textOpts.size, v => textOpts.size = v, '%'), (() => { const r = h('div', 'pe-row'); r.append(chip('Dark box behind text', function () { textOpts.bg = !textOpts.bg; panelFor(); }, textOpts.bg)); return r; })(), h('div', 'pe-hint', 'Tap on the photo where the text should go. Tap Undo to remove it.'));
         } else if (tab === 'draw') {
-          row.append(color(drawCol, v => drawCol = v), ...['#ff3b30', '#ffffff', '#000000', '#ffd60a', '#34c759', '#0a84ff'].map(c => { const b = h('button', 'pe-chip'); b.type = 'button'; b.style.cssText = 'width:44px;padding:0;background:' + c; b.onclick = () => { drawCol = c; panelFor(); }; return b; }));
+          row.classList.add('pe-sw'); row.append(color(drawCol, v => drawCol = v), ...['#ff3b30', '#ffffff', '#000000', '#ffd60a', '#34c759', '#0a84ff'].map(c => { const b = h('button', 'pe-chip'); b.type = 'button'; b.style.cssText = 'width:44px;padding:0;background:' + c; b.onclick = () => { drawCol = c; panelFor(); }; return b; }));
           panel.append(slider('Pen size', 1, 30, drawSize, v => drawSize = v), h('div', 'pe-hint', 'Draw on the photo with your finger. Undo removes the last stroke.'));
         } else if (tab === 'border') {
           let bw = 4, bc = '#ffffff';

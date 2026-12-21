@@ -67,6 +67,16 @@ fun UpdateDialog(
                 }
             },
         )
+        is UpdateState.Installing -> AlertDialog(
+            onDismissRequest = onLater, confirmButton = {}, dismissButton = { TextButton(onClick = onLater) { Text("Close") } },
+            title = { Text("Installing " + state.info.version) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text("Android will ask you to confirm. Tap Install on that screen. If nothing appears, pull down your notifications.", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+        )
         is UpdateState.NeedsPermission -> AlertDialog(
             onDismissRequest = onLater,
             confirmButton = { TextButton(onClick = onPermission) { Text("Open settings") } },
