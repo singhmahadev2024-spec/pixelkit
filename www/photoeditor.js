@@ -6,7 +6,7 @@
   const mk = (w, hh) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(hh)); return c; };
   const clone = c => { const o = mk(c.width, c.height); o.getContext('2d').drawImage(c, 0, 0); return o; };
   const css = `
-.pe{position:fixed;inset:0;z-index:99980;background:#14110d;color:#f4efe6;display:flex;flex-direction:column;font:500 14px system-ui,sans-serif}
+.pe{position:fixed;left:0;top:0;width:100%;height:100vh;height:100dvh;z-index:99980;background:#14110d;color:#f4efe6;display:flex;flex-direction:column;font:500 14px system-ui,sans-serif}
 .pe button{font:inherit;color:inherit}
 .pe-top{display:flex;gap:6px;align-items:center;padding:8px calc(8px + env(safe-area-inset-right)) 8px calc(8px + env(safe-area-inset-left));padding-top:calc(8px + env(safe-area-inset-top));background:#1d1914}
 .pe-top b{flex:1;text-align:center;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -17,7 +17,8 @@
 .pe-wrap canvas{display:block;background:repeating-conic-gradient(#3a342b 0 25%,#2b2620 0 50%) 0 0/16px 16px;touch-action:none}
 .pe-crop{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.55);touch-action:none}
 .pe-crop i{position:absolute;width:30px;height:30px;background:#d9691a;border:2px solid #fff;border-radius:50%;margin:-15px 0 0 -15px;touch-action:none}
-.pe-panel{background:#1d1914;padding:8px 10px;display:grid;gap:8px;max-height:34vh;overflow:auto}
+.pe-panel{background:#1d1914;padding:8px 10px;display:grid;gap:8px;max-height:36dvh;max-height:36vh;overflow:auto;flex:none}
+.pe-tabs{flex:none}.pe-top{flex:none}
 .pe-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .pe-row label{display:grid;grid-template-columns:96px 1fr 42px;gap:8px;align-items:center;width:100%}
 .pe-row input[type=range]{width:100%;min-height:32px}.pe-row input[type=text],.pe-row input[type=number]{min-height:44px;border-radius:10px;border:1px solid #4a4237;background:#2a251e;color:#fff;padding:0 10px;flex:1;min-width:0}
@@ -28,8 +29,9 @@
 .pe-tabs button{flex:0 0 auto;min-height:48px;padding:0 14px;border:0;background:none;border-bottom:3px solid transparent;color:#cfc6b6}
 .pe-tabs button.on{color:#fff;border-bottom-color:#d9691a;font-weight:700}
 .pe-hint{font-size:12px;opacity:.75}
+@media (max-width:420px){.pe-top b{visibility:hidden}}
 .pe-bt,.pe-chip,.pe-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:6px;touch-action:manipulation}
-.pe-tabs{justify-content:flex-start}.pe-tabs button{min-width:64px;flex-direction:column;gap:2px;font-size:11.5px;padding:4px 10px}
+.pe-tabs{display:grid!important;grid-template-columns:repeat(8,minmax(0,1fr));overflow:visible}.pe-tabs button{min-width:0;flex-direction:column;gap:2px;font-size:10px;padding:4px 0;white-space:nowrap}.pe-tabs button svg{width:20px;height:20px}
 .pe-th{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;background:none;border:0;padding:0}.pe-th canvas{width:64px;height:64px;border-radius:10px;border:2px solid transparent;object-fit:cover}.pe-th.on canvas{border-color:#d9691a}
 .pe-strip{display:flex;gap:10px;overflow-x:auto;padding:2px 0 4px;width:100%}
 .pe-cmp{position:absolute;right:12px;bottom:12px;z-index:3;border-radius:22px;background:rgba(20,17,13,.8)}
@@ -73,7 +75,9 @@
     let cur; try { cur = await toCanvas(file); } catch (e) { if (hasBusy) PKBusy.end(); window.PKNotify && PKNotify.fail('Could not open the photo', e.message); return null; } finally { }
     if (hasBusy) PKBusy.end();
     const undo = [], redo = [], adj = { b: 100, c: 100, s: 100 }; let filter = '', tab = 'crop', ratio = 0, crop = null, drawCol = '#ff3b30', drawSize = 6, textOpts = { t: 'Text', col: '#ffffff', size: 8, bg: false };
-    return new Promise(res => {
+    try { window.PKNative && PKNative.fullscreen && PKNative.fullscreen(true); } catch (e) { }
+    return new Promise(res0 => {
+      const res = r => { try { window.PKNative && PKNative.fullscreen && PKNative.fullscreen(false); } catch (e) { } res0(r); };
       const root = h('div', 'pe'); root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Photo editor');
       const top = h('div', 'pe-top'), cancel = h('button', 'pe-bt', 'Cancel'), un = h('button', 'pe-bt', 'Undo'), re = h('button', 'pe-bt', 'Redo'), done = h('button', 'pe-bt pe-pri', 'Done');
       [cancel, un, re, done].forEach(b => b.type = 'button'); withIcon(cancel, 'close', ''); cancel.setAttribute('aria-label', 'Cancel'); withIcon(un, 'undo', ''); un.setAttribute('aria-label', 'Undo'); withIcon(re, 'redo', ''); re.setAttribute('aria-label', 'Redo'); withIcon(done, 'check', 'Done'); const cmp = h('button', 'pe-bt', ''); cmp.type = 'button'; withIcon(cmp, 'eye', ''); cmp.setAttribute('aria-label', 'Hold to see the original'); top.append(cancel, un, re, h('b', '', 'Edit photo'), cmp, done);

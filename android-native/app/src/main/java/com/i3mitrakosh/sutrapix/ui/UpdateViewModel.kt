@@ -67,7 +67,7 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val apk = c.apkInstaller.download(info.apkUrl) { d, t -> _state.value = UpdateState.Downloading(info, d, if (t > 0) t else info.sizeBytes) }
                 _state.value = UpdateState.Idle
-                _launch.tryEmit(c.apkInstaller.installIntent(apk))
+                try { c.apkInstaller.installSession(apk) } catch (e: Exception) { _launch.tryEmit(c.apkInstaller.installIntent(apk)) }
             } catch (e: CancellationException) {
                 _state.value = UpdateState.Available(info); throw e
             } catch (e: Exception) {

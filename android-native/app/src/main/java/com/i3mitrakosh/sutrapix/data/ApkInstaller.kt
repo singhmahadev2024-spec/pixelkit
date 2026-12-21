@@ -28,6 +28,24 @@ class ApkInstaller(private val context: Context) {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
+    /**
+     * Installs through Android's PackageInstaller (a session owned by this app) instead of an ACTION_VIEW link,
+     * which some phones hand to Google Play. Android still asks the person to confirm; the receiver opens that screen.
+     */
+    suspend fun installSession(apk: File) = withContext(Dispatchers.IO) {
+        val pi = context.packageManager.packageInstaller
+        val params = android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        params.setSize(apk.length())
+        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(android.content.pm.PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+        val id = pi.createSession(params)
+        pi.openSession(id).use { session ->
+            apk.inputStream().use { input -> session.openWrite("sutrapix-update", 0, apk.length()).use { out -> input.copyTo(out); session.fsync(out) } }
+            val cb = android.app.PendingIntent.getBroadcast(context, id, Intent(context, InstallReceiver::class.java).setPackage(context.packageName),
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) android.app.PendingIntent.FLAG_MUTABLE else 0))
+            session.commit(cb.intentSender)
+        }
+    }
+
     suspend fun download(url: String, onProgress: (done: Long, total: Long) -> Unit): File = withContext(Dispatchers.IO) {
         val first = runCatching { URL(url) }.getOrNull()
         require(first != null && trusted(first)) { "This update link is not trusted." }
