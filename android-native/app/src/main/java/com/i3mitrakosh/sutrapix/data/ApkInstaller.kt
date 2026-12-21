@@ -32,12 +32,27 @@ class ApkInstaller(private val context: Context) {
      * Installs through Android's PackageInstaller (a session owned by this app) instead of an ACTION_VIEW link,
      * which some phones hand to Google Play. Android still asks the person to confirm; the receiver opens that screen.
      */
-    /** The system's dedicated install screen (not a generic link), for phones whose session installer refuses. */
+    /** Phones whose makers block installs started through the session API ("INSTALL_FAILED_INTERNAL_ERROR: Permission Error"). */
+    fun preferSystemScreen(): Boolean = Build.MANUFACTURER.lowercase().let { m -> listOf("xiaomi", "redmi", "poco", "oppo", "realme", "vivo", "iqoo", "huawei", "honor", "tecno", "infinix", "itel").any { m.contains(it) } }
+
+    /**
+     * Opens the phone's own package installer for this file. The installer app is picked by name (never Google Play,
+     * which some phones choose for a plain APK link), and given permission to read the file.
+     */
     fun installPackageIntent(apk: File): Intent {
         val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", apk)
-        @Suppress("DEPRECATION")
-        return Intent(Intent.ACTION_INSTALL_PACKAGE).setData(uri).putExtra(Intent.EXTRA_RETURN_RESULT, false)
+        val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        val pm = context.packageManager
+        val installers = pm.queryIntentActivities(view, 0).map { it.activityInfo.packageName }.distinct().filter { it.contains("packageinstaller", true) && !it.contains("vending", true) }
+        val pick = installers.firstOrNull { it == "com.google.android.packageinstaller" } ?: installers.firstOrNull { it == "com.miui.packageinstaller" } ?: installers.firstOrNull()
+        if (pick != null) {
+            view.setPackage(pick)
+            runCatching { context.grantUriPermission(pick, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            return view
+        }
+        @Suppress("DEPRECATION")
+        return Intent(Intent.ACTION_INSTALL_PACKAGE).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     /** Keeps a copy in Downloads/Sutrapix so the update can always be opened by hand from the Files app. Returns where it is, or null. */

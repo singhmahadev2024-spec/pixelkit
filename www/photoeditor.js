@@ -38,7 +38,7 @@
 .pe-panel .pe-row.pe-sw{display:flex;gap:10px;flex-wrap:wrap}
 @media (max-width:420px){.pe-top b{visibility:hidden}}
 .pe-bt,.pe-chip,.pe-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:6px;touch-action:manipulation}
-.pe-tabs{display:grid!important;grid-template-columns:repeat(8,minmax(0,1fr));overflow:visible}.pe-tabs button{min-width:0;flex-direction:column;gap:2px;font-size:10px;padding:4px 0;white-space:nowrap}.pe-tabs button svg{width:20px;height:20px}
+.pe-tabs{padding-bottom:calc(10px + env(safe-area-inset-bottom))!important;display:grid!important;grid-template-columns:repeat(8,minmax(0,1fr));overflow:visible}.pe-tabs button{min-width:0;flex-direction:column;gap:2px;font-size:10px;padding:4px 0;white-space:nowrap}.pe-tabs button svg{width:20px;height:20px}
 .pe-th{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;background:none;border:0;padding:0}.pe-th canvas{width:64px;height:64px;border-radius:10px;border:2px solid transparent;object-fit:cover}.pe-th.on canvas{border-color:#d9691a}
 .pe-strip{display:flex;gap:10px;overflow-x:auto;padding:2px 0 4px;width:100%}
 .pe-cmp{position:absolute;right:12px;bottom:12px;z-index:3;border-radius:22px;background:rgba(20,17,13,.8)}
@@ -101,7 +101,9 @@
       grab.onpointerdown = e => { gd = true; gy = e.clientY; gh = panel.getBoundingClientRect().height; grab.setPointerCapture(e.pointerId); e.preventDefault(); };
       grab.onpointermove = e => { if (!gd) return; const f = Math.max(0, Math.min(.72, (gh + gy - e.clientY) / root.clientHeight)); setSheet(f, false); paintSoon(); };
       grab.onpointerup = grab.onpointercancel = e => { if (!gd) return; gd = false; const f = panel.getBoundingClientRect().height / root.clientHeight; snap = SNAPS.reduce((b, v, i) => Math.abs(v - f) < Math.abs(SNAPS[b] - f) ? i : b, 0); if (Math.abs(e.clientY - gy) < 6) snap = snap === 0 ? 1 : snap === 1 ? 2 : 1; setSheet(SNAPS[snap], true); setTimeout(paint, 200); };
-      root.append(top, stage, grab, panel, tabsEl); document.body.append(root); setSheet(SNAPS[snap], false);
+      const fitVV = () => { const v = window.visualViewport; if (!v) return; root.style.height = v.height + 'px'; root.style.top = v.offsetTop + 'px'; if (window.__peRepaint) window.__peRepaint(); };
+      if (window.visualViewport) { visualViewport.addEventListener('resize', fitVV); visualViewport.addEventListener('scroll', fitVV); }
+      root.append(top, stage, grab, panel, tabsEl); document.body.append(root); fitVV(); setSheet(SNAPS[snap], false);
       const vx = view.getContext('2d');
 
       const push = () => { undo.push(clone(cur)); if (undo.length > 8) undo.shift(); redo.length = 0; sync(); };
@@ -109,7 +111,7 @@
       un.onclick = () => { if (!undo.length) return; redo.push(clone(cur)); cur = undo.pop(); crop = null; paint(); panelFor(); sync(); };
       re.onclick = () => { if (!redo.length) return; undo.push(clone(cur)); cur = redo.pop(); crop = null; paint(); panelFor(); sync(); };
       const filt = () => `brightness(${adj.b}%) contrast(${adj.c}%) saturate(${adj.s}%) ${filter}`.trim();
-      let raf = 0; const paintSoon = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; paint(); }); };
+      let raf = 0; const paintSoon = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; paint(); }); }; window.__peRepaint = paintSoon;
       function paint() {
         const max = 1100, sc = Math.min(1, max / Math.max(cur.width, cur.height));
         view.width = Math.round(cur.width * sc); view.height = Math.round(cur.height * sc);
@@ -123,7 +125,7 @@
         const f = filt(); if (f === 'brightness(100%) contrast(100%) saturate(100%)') return;
         bake(x => { x.filter = f; x.drawImage(cur, 0, 0); x.filter = 'none'; }); adj.b = adj.c = adj.s = 100; filter = '';
       }
-      const done_ = r => { root.remove(); res(r); };
+      const done_ = r => { if (window.visualViewport) { visualViewport.removeEventListener('resize', fitVV); visualViewport.removeEventListener('scroll', fitVV); } root.remove(); res(r); };
       cancel.onclick = () => done_(null);
       done.onclick = async () => {
         bakeFilter(); const blob = await new Promise(r => cur.toBlob(r, 'image/jpeg', .95));

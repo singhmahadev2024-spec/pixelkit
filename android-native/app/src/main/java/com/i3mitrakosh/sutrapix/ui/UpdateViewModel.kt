@@ -90,7 +90,8 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
                 lastApk = apk; lastInfo = info; fallbackTried = false
                 savedAt = c.apkInstaller.saveToDownloads(apk, "Sutrapix-" + info.version + ".apk")
                 _state.value = UpdateState.Installing(info)
-                try { c.apkInstaller.installSession(apk) } catch (e: Exception) { _launch.tryEmit(c.apkInstaller.installIntent(apk)) }
+                if (c.apkInstaller.preferSystemScreen()) { fallbackTried = true; _launch.tryEmit(c.apkInstaller.installPackageIntent(apk)) }
+                else try { c.apkInstaller.installSession(apk) } catch (e: Exception) { fallbackTried = true; _launch.tryEmit(c.apkInstaller.installPackageIntent(apk)) }
             } catch (e: CancellationException) {
                 _state.value = UpdateState.Available(info); throw e
             } catch (e: Exception) {
