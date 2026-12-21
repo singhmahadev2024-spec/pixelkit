@@ -9,7 +9,7 @@
 .pe{position:fixed;inset:0;z-index:99980;background:#14110d;color:#f4efe6;display:flex;flex-direction:column;font:500 14px system-ui,sans-serif}
 .pe button{font:inherit;color:inherit}
 .pe-top{display:flex;gap:6px;align-items:center;padding:8px calc(8px + env(safe-area-inset-right)) 8px calc(8px + env(safe-area-inset-left));padding-top:calc(8px + env(safe-area-inset-top));background:#1d1914}
-.pe-top b{flex:1;text-align:center;font-size:15px}
+.pe-top b{flex:1;text-align:center;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .pe-bt{min-height:44px;min-width:44px;padding:0 12px;border:1px solid #4a4237;border-radius:10px;background:#2a251e}
 .pe-bt[disabled]{opacity:.35}.pe-pri{background:#d9691a;border-color:#d9691a;color:#fff;font-weight:700}
 .pe-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px;position:relative;touch-action:none;overflow:hidden}
@@ -28,14 +28,43 @@
 .pe-tabs button{flex:0 0 auto;min-height:48px;padding:0 14px;border:0;background:none;border-bottom:3px solid transparent;color:#cfc6b6}
 .pe-tabs button.on{color:#fff;border-bottom-color:#d9691a;font-weight:700}
 .pe-hint{font-size:12px;opacity:.75}
+.pe-bt,.pe-chip,.pe-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:6px;touch-action:manipulation}
+.pe-tabs{justify-content:flex-start}.pe-tabs button{min-width:64px;flex-direction:column;gap:2px;font-size:11.5px;padding:4px 10px}
+.pe-th{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;background:none;border:0;padding:0}.pe-th canvas{width:64px;height:64px;border-radius:10px;border:2px solid transparent;object-fit:cover}.pe-th.on canvas{border-color:#d9691a}
+.pe-strip{display:flex;gap:10px;overflow-x:auto;padding:2px 0 4px;width:100%}
+.pe-cmp{position:absolute;right:12px;bottom:12px;z-index:3;border-radius:22px;background:rgba(20,17,13,.8)}
+.pe-save{display:none}
 `;
+  const IC = {
+    crop: '<path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/>',
+    rotate: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>',
+    adjust: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    filters: '<circle cx="9" cy="9" r="6"/><circle cx="15" cy="15" r="6"/>',
+    text: '<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
+    draw: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    border: '<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="8" y="8" width="8" height="8"/>',
+    resize: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+    redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    close: '<path d="M18 6 6 18M6 6l12 12"/>',
+    left: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>',
+    flipH: '<path d="M12 3v18M16 7l5 5-5 5ZM8 7l-5 5 5 5Z"/>',
+    flipV: '<path d="M3 12h18M7 8l5-5 5 5ZM7 16l5 5 5-5Z"/>',
+    wand: '<path d="m15 4 1 2 2 1-2 1-1 2-1-2-2-1 2-1ZM5 19 17 7l-2-2L3 17ZM18 14l.7 1.3L20 16l-1.3.7L18 18l-.7-1.3L16 16l1.3-.7Z"/>',
+    eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+    sharp: '<path d="M12 3 3 21h18Z"/>',
+    trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/>'
+  };
+  const ico = (k, sz = 22) => { const w = document.createElement('span'); w.innerHTML = '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[k] || '') + '</svg>'; w.style.cssText = 'display:inline-flex'; return w; };
+  const withIcon = (b, k, label, stack) => { b.textContent = ''; b.append(ico(k, stack ? 22 : 20)); if (label) { const l = document.createElement('span'); l.textContent = label; b.append(l); } if (stack) b.style.cssText += ';flex-direction:column;gap:2px;font-size:11.5px'; return b; };
   let styled = false;
   const FILTERS = [['Original', ''], ['Vivid', 'saturate(1.5) contrast(1.08)'], ['Black & white', 'grayscale(1) contrast(1.1)'], ['Sepia', 'sepia(.85)'], ['Cool', 'hue-rotate(-12deg) saturate(1.15) brightness(1.03)'], ['Warm', 'sepia(.3) saturate(1.3) hue-rotate(-8deg)'], ['Fade', 'contrast(.85) brightness(1.12) saturate(.85)'], ['Dramatic', 'contrast(1.35) saturate(1.15) brightness(.92)'], ['Invert', 'invert(1)']];
   const RATIOS = [['Free', 0], ['1:1', 1], ['4:5', 4 / 5], ['3:4', 3 / 4], ['4:3', 4 / 3], ['16:9', 16 / 9], ['35×45 mm', 35 / 45], ['2×2 in', 1]];
 
   async function toCanvas(file) {
     let bmp; try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { bmp = await createImageBitmap(file); }
-    const c = mk(bmp.width, bmp.height); c.getContext('2d').drawImage(bmp, 0, 0); bmp.close && bmp.close(); return c;
+    const cap = 3600, sc = Math.min(1, cap / Math.max(bmp.width, bmp.height)), c = mk(bmp.width * sc, bmp.height * sc), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, c.width, c.height); bmp.close && bmp.close(); return c;
   }
 
   async function open(file) {
@@ -47,19 +76,23 @@
     return new Promise(res => {
       const root = h('div', 'pe'); root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Photo editor');
       const top = h('div', 'pe-top'), cancel = h('button', 'pe-bt', 'Cancel'), un = h('button', 'pe-bt', 'Undo'), re = h('button', 'pe-bt', 'Redo'), done = h('button', 'pe-bt pe-pri', 'Done');
-      [cancel, un, re, done].forEach(b => b.type = 'button'); top.append(cancel, un, re, h('b', '', 'Edit photo'), done);
+      [cancel, un, re, done].forEach(b => b.type = 'button'); withIcon(cancel, 'close', ''); cancel.setAttribute('aria-label', 'Cancel'); withIcon(un, 'undo', ''); un.setAttribute('aria-label', 'Undo'); withIcon(re, 'redo', ''); re.setAttribute('aria-label', 'Redo'); withIcon(done, 'check', 'Done'); const cmp = h('button', 'pe-bt', ''); cmp.type = 'button'; withIcon(cmp, 'eye', ''); cmp.setAttribute('aria-label', 'Hold to see the original'); top.append(cancel, un, re, h('b', '', 'Edit photo'), cmp, done);
       const stage = h('div', 'pe-stage'), wrap = h('div', 'pe-wrap'), view = mk(10, 10); wrap.append(view); stage.append(wrap);
+      const orig = clone(cur); let peek = false;
+      const hold = on => { peek = on; if (on) { const sv = cur; cur = orig; paint(); cur = sv; } else paint(); };
+      cmp.onpointerdown = e => { e.preventDefault(); hold(true); }; cmp.onpointerup = cmp.onpointerleave = cmp.onpointercancel = () => { if (peek) hold(false); };
       const panel = h('div', 'pe-panel'), tabsEl = h('div', 'pe-tabs');
       root.append(top, stage, panel, tabsEl); document.body.append(root);
       const vx = view.getContext('2d');
 
-      const push = () => { undo.push(clone(cur)); if (undo.length > 15) undo.shift(); redo.length = 0; sync(); };
+      const push = () => { undo.push(clone(cur)); if (undo.length > 8) undo.shift(); redo.length = 0; sync(); };
       const sync = () => { un.disabled = !undo.length; re.disabled = !redo.length; };
       un.onclick = () => { if (!undo.length) return; redo.push(clone(cur)); cur = undo.pop(); crop = null; paint(); panelFor(); sync(); };
       re.onclick = () => { if (!redo.length) return; undo.push(clone(cur)); cur = redo.pop(); crop = null; paint(); panelFor(); sync(); };
       const filt = () => `brightness(${adj.b}%) contrast(${adj.c}%) saturate(${adj.s}%) ${filter}`.trim();
+      let raf = 0; const paintSoon = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; paint(); }); };
       function paint() {
-        const max = 1400, sc = Math.min(1, max / Math.max(cur.width, cur.height));
+        const max = 1100, sc = Math.min(1, max / Math.max(cur.width, cur.height));
         view.width = Math.round(cur.width * sc); view.height = Math.round(cur.height * sc);
         const aw = Math.max(50, stage.clientWidth - 16), ah = Math.max(50, stage.clientHeight - 16), fit = Math.min(aw / view.width, ah / view.height);
         view.style.width = Math.round(view.width * fit) + 'px'; view.style.height = Math.round(view.height * fit) + 'px';
@@ -146,16 +179,16 @@
         panel.textContent = ''; const row = h('div', 'pe-row'); panel.append(row);
         if (tab === 'crop') {
           RATIOS.forEach(([n, r]) => row.append(chip(n, () => { ratio = r; crop = null; paint(); panelFor(); }, ratio === r)));
-          panel.append(h('div', 'pe-hint', 'Drag the box to move it and the orange dots to resize.'), btn('Apply crop', applyCrop, true));
+          panel.append(h('div', 'pe-hint', 'Drag the box to move it and the orange dots to resize.'), withIcon(btn('', applyCrop, true), 'check', 'Apply crop'));
         } else if (tab === 'rotate') {
-          row.append(btn('Rotate left', () => rot(-90)), btn('Rotate right', () => rot(90)), btn('Flip left-right', () => flip(true)), btn('Flip up-down', () => flip(false)));
+          row.append(withIcon(btn('', () => rot(-90)), 'left', 'Left'), withIcon(btn('', () => rot(90)), 'rotate', 'Right'), withIcon(btn('', () => flip(true)), 'flipH', 'Flip'), withIcon(btn('', () => flip(false)), 'flipV', 'Flip'));
           panel.append(slider('Straighten', -15, 15, 0, v => { tilt = v; paintTilt(); }, '°'), btn('Apply straighten', applyTilt));
         } else if (tab === 'adjust') {
-          row.append(slider('Brightness', 40, 180, adj.b, v => { adj.b = v; paint(); }, '%'), slider('Contrast', 40, 180, adj.c, v => { adj.c = v; paint(); }, '%'), slider('Colour', 0, 200, adj.s, v => { adj.s = v; paint(); }, '%'));
-          panel.append(btn('Apply', () => { bakeFilter(); paint(); }, true), btn('Sharpen a little', () => { bake(x => { x.drawImage(cur, 0, 0); }); sharpen(.6); paint(); }));
+          row.append(slider('Brightness', 40, 180, adj.b, v => { adj.b = v; paintSoon(); }, '%'), slider('Contrast', 40, 180, adj.c, v => { adj.c = v; paintSoon(); }, '%'), slider('Colour', 0, 200, adj.s, v => { adj.s = v; paintSoon(); }, '%'));
+          { const r3 = h('div', 'pe-row'); r3.append(withIcon(btn('', () => { adj.b = 106; adj.c = 112; adj.s = 115; paint(); panelFor(); }), 'wand', 'Auto enhance'), withIcon(btn('', () => { bake(x => { x.drawImage(cur, 0, 0); }); sharpen(.6); paint(); }), 'sharp', 'Sharpen'), withIcon(btn('', () => { adj.b = adj.c = adj.s = 100; paint(); panelFor(); }), 'left', 'Reset')); panel.append(r3, withIcon(btn('', () => { bakeFilter(); paint(); }, true), 'check', 'Apply')); }
         } else if (tab === 'filters') {
-          FILTERS.forEach(([n, f]) => row.append(chip(n, () => { filter = f; paint(); panelFor(); }, filter === f)));
-          panel.append(btn('Apply filter', () => { bakeFilter(); paint(); }, true));
+          { const strip = h('div', 'pe-strip'), sm = mk(64, 64), sx = sm.getContext('2d'), sc = Math.max(64 / cur.width, 64 / cur.height); FILTERS.forEach(([n, f]) => { const t = h('button', 'pe-th' + (filter === f ? ' on' : '')); t.type = 'button'; const c = mk(64, 64), cx = c.getContext('2d'); cx.filter = f || 'none'; cx.drawImage(cur, (64 - cur.width * sc) / 2, (64 - cur.height * sc) / 2, cur.width * sc, cur.height * sc); t.append(c, h('span', '', n)); t.onclick = () => { filter = f; paintSoon(); strip.querySelectorAll('.pe-th').forEach(x => x.classList.toggle('on', x === t)); }; strip.append(t); }); panel.append(strip); }
+          panel.append(withIcon(btn('', () => { bakeFilter(); paint(); }, true), 'check', 'Apply filter'));
         } else if (tab === 'text') {
           const ti = document.createElement('input'); ti.type = 'text'; ti.value = textOpts.t; ti.placeholder = 'Type your text'; ti.oninput = () => textOpts.t = ti.value;
           row.append(ti, color(textOpts.col, v => textOpts.col = v));
@@ -186,8 +219,8 @@
         x.putImageData(out, 0, 0);
       }
 
-      [['crop', 'Crop'], ['rotate', 'Rotate'], ['adjust', 'Light & colour'], ['filters', 'Filters'], ['text', 'Text'], ['draw', 'Draw'], ['border', 'Border'], ['resize', 'Resize']].forEach(([k, n]) => {
-        const b = h('button', k === tab ? 'on' : '', n); b.type = 'button'; b.onclick = () => { if (tab === 'adjust' || tab === 'filters') { /* keep live values for the next tab */ } tilt = 0; tab = k; crop = null; tabsEl.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); paint(); panelFor(); };
+      [['crop', 'Crop'], ['rotate', 'Rotate'], ['adjust', 'Light'], ['filters', 'Filters'], ['text', 'Text'], ['draw', 'Draw'], ['border', 'Border'], ['resize', 'Resize']].forEach(([k, n]) => {
+        const b = h('button', k === tab ? 'on' : ''); b.type = 'button'; withIcon(b, k, n, true); b.onclick = () => { if (tab === 'adjust' || tab === 'filters') { /* keep live values for the next tab */ } tilt = 0; tab = k; crop = null; tabsEl.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); paint(); panelFor(); };
         tabsEl.append(b);
       });
       sync(); paint(); panelFor(); addEventListener('resize', () => { crop = null; paint(); });
