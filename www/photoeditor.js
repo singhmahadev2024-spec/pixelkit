@@ -38,7 +38,7 @@
 .pe-panel .pe-row.pe-sw{display:flex;gap:10px;flex-wrap:wrap}
 @media (max-width:420px){.pe-top b{visibility:hidden}}
 .pe-bt,.pe-chip,.pe-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:6px;touch-action:manipulation}
-.pe-tabs{padding-bottom:calc(10px + env(safe-area-inset-bottom))!important;display:grid!important;grid-template-columns:repeat(8,minmax(0,1fr));overflow:visible}.pe-tabs button{min-width:0;flex-direction:column;gap:2px;font-size:10px;padding:4px 0;white-space:nowrap}.pe-tabs button svg{width:20px;height:20px}
+.pe-tabs{padding-bottom:calc(10px + env(safe-area-inset-bottom))!important;display:grid!important;grid-template-columns:repeat(9,minmax(0,1fr));overflow:visible}.pe-tabs button{min-width:0;flex-direction:column;gap:2px;font-size:9.5px;padding:4px 0;white-space:nowrap}.pe-tabs button svg{width:20px;height:20px}
 .pe-th{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;background:none;border:0;padding:0}.pe-th canvas{width:64px;height:64px;border-radius:10px;border:2px solid transparent;object-fit:cover}.pe-th.on canvas{border-color:#d9691a}
 .pe-strip{display:flex;gap:10px;overflow-x:auto;padding:2px 0 4px;width:100%}
 .pe-cmp{position:absolute;right:12px;bottom:12px;z-index:3;border-radius:22px;background:rgba(20,17,13,.8)}
@@ -52,6 +52,7 @@
     text: '<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
     draw: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
     border: '<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="8" y="8" width="8" height="8"/>',
+    bg: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6"/>',
     resize: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
     undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
     redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
@@ -73,7 +74,7 @@
 
   async function toCanvas(file) {
     let bmp; try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { bmp = await createImageBitmap(file); }
-    const cap = 3600, sc = Math.min(1, cap / Math.max(bmp.width, bmp.height)), c = mk(bmp.width * sc, bmp.height * sc), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, c.width, c.height); bmp.close && bmp.close(); return c;
+    const cap = 3000, sc = Math.min(1, cap / Math.max(bmp.width, bmp.height)), c = mk(bmp.width * sc, bmp.height * sc), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, c.width, c.height); bmp.close && bmp.close(); return c;
   }
 
   async function open(file) {
@@ -106,7 +107,7 @@
       root.append(top, stage, grab, panel, tabsEl); document.body.append(root); fitVV(); setSheet(SNAPS[snap], false);
       const vx = view.getContext('2d');
 
-      const push = () => { undo.push(clone(cur)); if (undo.length > 8) undo.shift(); redo.length = 0; sync(); };
+      const push = () => { undo.push(clone(cur)); if (undo.length > 6) undo.shift(); redo.length = 0; sync(); };
       const sync = () => { un.disabled = !undo.length; re.disabled = !redo.length; };
       un.onclick = () => { if (!undo.length) return; redo.push(clone(cur)); cur = undo.pop(); crop = null; paint(); panelFor(); sync(); };
       re.onclick = () => { if (!redo.length) return; undo.push(clone(cur)); cur = redo.pop(); crop = null; paint(); panelFor(); sync(); };
@@ -217,6 +218,12 @@
         } else if (tab === 'draw') {
           row.classList.add('pe-sw'); row.append(color(drawCol, v => drawCol = v), ...['#ff3b30', '#ffffff', '#000000', '#ffd60a', '#34c759', '#0a84ff'].map(c => { const b = h('button', 'pe-chip'); b.type = 'button'; b.style.cssText = 'width:44px;padding:0;background:' + c; b.onclick = () => { drawCol = c; panelFor(); }; return b; }));
           panel.append(slider('Pen size', 1, 30, drawSize, v => drawSize = v), h('div', 'pe-hint', 'Draw on the photo with your finger. Undo removes the last stroke.'));
+        } else if (tab === 'bg') {
+          const SW = [['White', '#ffffff'], ['Passport blue', '#2a7de1'], ['Light blue', '#bcd9f7'], ['Red', '#d93025'], ['Grey', '#d9d9d9'], ['Green', '#34a853'], ['Black', '#000000']];
+          const sw = h('div', 'pe-row pe-sw'); SW.forEach(([n, c]) => { const b = h('button', 'pe-chip' + (bgCol === c ? ' on' : '')); b.type = 'button'; b.title = n; b.setAttribute('aria-label', n); b.style.cssText = 'width:44px;padding:0;background:' + c; b.onclick = () => { bgCol = c; setBackdrop(c); }; sw.append(b); });
+          const custom = color(bgCol, v => { bgCol = v; }); custom.title = 'Pick any colour'; custom.onchange = () => setBackdrop(bgCol); sw.append(custom);
+          panel.append(h('div', 'pe-hint', 'Tap a colour to put it behind the person. The first time, the app cuts the person out (works offline after the one-time model download).'), sw,
+            withIcon(btn('', () => setBackdrop(bgCol, true), false), 'check', 'Fill see-through areas only'));
         } else if (tab === 'border') {
           let bw = 4, bc = '#ffffff';
           row.append(color(bc, v => bc = v)); panel.append(slider('Thickness', 1, 20, bw, v => bw = v, '%'), btn('Add border', () => bake((x, o) => { const t = Math.round(Math.min(cur.width, cur.height) * bw / 100); x.drawImage(cur, 0, 0); x.lineWidth = t * 2; x.strokeStyle = bc; x.strokeRect(0, 0, cur.width, cur.height); paintAfter(); }), true), btn('Add frame around photo', () => { const t = Math.round(Math.min(cur.width, cur.height) * bw / 100); push(); const o = mk(cur.width + 2 * t, cur.height + 2 * t), x = o.getContext('2d'); x.fillStyle = bc; x.fillRect(0, 0, o.width, o.height); x.drawImage(cur, t, t); cur = o; paint(); }));
@@ -231,16 +238,32 @@
       const paintAfter = () => setTimeout(paint, 0);
       function rot(d) { bake((x, o) => { o.width = cur.height; o.height = cur.width; const y = o.getContext('2d'); y.translate(o.width / 2, o.height / 2); y.rotate(d * Math.PI / 180); y.drawImage(cur, -cur.width / 2, -cur.height / 2); }); crop = null; paint(); }
       function flip(hz) { bake(x => { x.translate(hz ? cur.width : 0, hz ? 0 : cur.height); x.scale(hz ? -1 : 1, hz ? 1 : -1); x.drawImage(cur, 0, 0); }); paint(); }
+      let bgCol = '#ffffff', subj = null, subjOf = null, bgOut = null;
+      async function setBackdrop(col, onlyAlpha) {
+        const fill = sub => { const o = mk(sub.width, sub.height), x = o.getContext('2d'); x.fillStyle = col; x.fillRect(0, 0, o.width, o.height); x.drawImage(sub, 0, 0); return o; };
+        try {
+          if (onlyAlpha) { push(); cur = fill(cur); bgOut = null; paint(); panelFor(); return; }
+          if (!(cur === bgOut && subj)) {
+            if (!window.BGAI) throw new Error('The background tool is not available in this build.');
+            if (window.PKBusy) await PKBusy.start('Finding the person', 'First time needs a one-time model download; later it works offline');
+            try {
+              const m = await BGAI.mask(cur), s2 = mk(cur.width, cur.height), x = s2.getContext('2d'); x.drawImage(cur, 0, 0); x.globalCompositeOperation = 'destination-in'; x.drawImage(m, 0, 0); subj = s2;
+            } finally { if (window.PKBusy) PKBusy.end(); }
+            push();
+          }
+          cur = bgOut = fill(subj); paint(); panelFor();
+        } catch (e) { window.PKNotify ? PKNotify.fail('Could not change the backdrop', e.message || String(e)) : alert(e.message); }
+      }
       let tilt = 0;
       function paintTilt() { paint(); vx.save(); vx.fillStyle = '#14110d'; vx.fillRect(0, 0, view.width, view.height); vx.translate(view.width / 2, view.height / 2); vx.rotate(tilt * Math.PI / 180); const s = 1 + Math.abs(tilt) * .03; vx.scale(s, s); vx.drawImage(cur, -view.width / 2, -view.height / 2, view.width, view.height); vx.restore(); }
       function applyTilt() { if (!tilt) return; const t = tilt; bake((x, o) => { x.translate(o.width / 2, o.height / 2); x.rotate(t * Math.PI / 180); const s = 1 + Math.abs(t) * .03; x.scale(s, s); x.drawImage(cur, -o.width / 2, -o.height / 2); }); tilt = 0; paint(); panelFor(); }
       function sharpen(a) {
-        const w = cur.width, hh = cur.height, x = cur.getContext('2d'), src = x.getImageData(0, 0, w, hh), out = x.createImageData(w, hh), s = src.data, d = out.data;
-        for (let y = 0; y < hh; y++) for (let i = 0; i < w; i++) { const p = (y * w + i) * 4; for (let k = 0; k < 3; k++) { const c = s[p + k]; if (y === 0 || i === 0 || y === hh - 1 || i === w - 1) { d[p + k] = c; continue; } const n = s[p + k - 4] + s[p + k + 4] + s[p + k - w * 4] + s[p + k + w * 4]; d[p + k] = Math.max(0, Math.min(255, c + a * (4 * c - n))); } d[p + 3] = s[p + 3]; }
-        x.putImageData(out, 0, 0);
+        const w = cur.width, hh = cur.height, x = cur.getContext('2d'), src = x.getImageData(0, 0, w, hh), s = src.data, d = new Uint8ClampedArray(s), r = w * 4;
+        for (let y = 1; y < hh - 1; y++) { let p = y * r + 4; for (let i = 1; i < w - 1; i++, p += 4) { for (let k = 0; k < 3; k++) { const q = p + k; d[q] = s[q] + a * (4 * s[q] - s[q - 4] - s[q + 4] - s[q - r] - s[q + r]); } } }
+        src.data.set(d); x.putImageData(src, 0, 0);
       }
 
-      [['crop', 'Crop'], ['rotate', 'Rotate'], ['adjust', 'Light'], ['filters', 'Filters'], ['text', 'Text'], ['draw', 'Draw'], ['border', 'Border'], ['resize', 'Resize']].forEach(([k, n]) => {
+      [['crop', 'Crop'], ['rotate', 'Rotate'], ['adjust', 'Light'], ['filters', 'Filters'], ['text', 'Text'], ['draw', 'Draw'], ['bg', 'BG'], ['border', 'Border'], ['resize', 'Resize']].forEach(([k, n]) => {
         const b = h('button', k === tab ? 'on' : ''); b.type = 'button'; withIcon(b, k, n, true); b.onclick = () => { if (tab === 'adjust' || tab === 'filters') { /* keep live values for the next tab */ } tilt = 0; tab = k; crop = null; tabsEl.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); paint(); panelFor(); };
         tabsEl.append(b);
       });
