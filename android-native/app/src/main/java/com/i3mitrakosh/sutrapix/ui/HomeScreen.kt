@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -140,6 +141,6 @@ private fun ModuleCard(m: AppModule, modifier: Modifier, onClick: () -> Unit) {
 @Composable
 fun ModuleBadge(m: AppModule, size: Int) {
     Box(Modifier.size(size.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-        Text(m.badge, fontSize = (size * 0.34f).sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        Icon(SutraIcons.of(m.id), contentDescription = null, modifier = Modifier.size((size * 0.55f).dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
     }
 }

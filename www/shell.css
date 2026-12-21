@@ -312,3 +312,13 @@ body.on-cam .layout,body.on-cam #menu{display:none}
 @keyframes pkspin{to{transform:rotate(360deg)}}
 @keyframes pkind{0%{margin-left:-40%}100%{margin-left:100%}}
 @media (prefers-reduced-motion:reduce){.pk-spin,.pk-busy.ind .pk-busy-track i{animation-duration:3s}}
+
+
+/* ---------- footer: nothing may sit on top of the credit line ---------- */
+body{padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+.pk-foot{padding:12px 16px calc(22px + env(safe-area-inset-bottom));row-gap:8px;position:relative;z-index:1}
+.pk-foot .linkbtn{min-height:44px;display:inline-flex;align-items:center}
+.pk-credit{text-align:center;line-height:1.4;max-width:100%}
+#totop{bottom:calc(76px + env(safe-area-inset-bottom))!important;right:14px!important}
+.toast{bottom:calc(16px + env(safe-area-inset-bottom))!important}
+.tab svg{flex:none}

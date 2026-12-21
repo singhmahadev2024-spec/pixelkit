@@ -180,17 +180,15 @@ fun AppScreen(vm: MainViewModel, updates: UpdateViewModel, engine: Engine, onRet
                             selected = state.home, onClick = { vm.goHome() }, label = { Text("Home") },
                             icon = { Icon(Icons.Default.Home, contentDescription = null) },
                         )
-                        listOf("img" to "Images", "pdf" to "PDF", "bio" to "Biodata").forEach { (id, label) ->
+                        listOf("img" to "Images", "pdf" to "PDF", "cam" to "Camera", "bio" to "Biodata").forEach { (id, label) ->
                             val m = Modules.byId(id)
                             NavigationBarItem(
-                                selected = !state.home && state.module.id == id, onClick = { vm.select(m) }, label = { Text(label) },
-                                icon = { Text(m.badge, fontSize = 12.sp, fontWeight = FontWeight.Bold) },
+                                selected = !state.home && state.module.id == id, onClick = { vm.select(m) },
+                                label = { Text(label, maxLines = 1, fontSize = 11.sp) },
+                                icon = { Icon(SutraIcons.of(id), contentDescription = null) },
+                                alwaysShowLabel = true,
                             )
                         }
-                        NavigationBarItem(
-                            selected = false, onClick = { scope.launch { drawer.open() } }, label = { Text("More") },
-                            icon = { Icon(Icons.Default.Menu, contentDescription = null) },
-                        )
                     }
                 }
             },
@@ -283,7 +281,7 @@ private fun DrawerHeader() {
 @Composable
 private fun Badge(m: AppModule) {
     Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-        Text(m.badge, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        Icon(SutraIcons.of(m.id), contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
     }
 }
 
