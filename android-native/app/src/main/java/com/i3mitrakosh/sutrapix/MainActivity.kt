@@ -54,7 +54,8 @@ class MainActivity : ComponentActivity(), EngineHost {
         engine.readSettings { s -> vm.setSettings(s); updates.check(manual = false, offlineMode = s.mode == "offline") }
     }
 
-    override fun onResume() { super.onResume(); updates.resumeAfterPermission() }
+    override fun onPause() { super.onPause(); updates.appPaused() }
+    override fun onResume() { super.onResume(); updates.resumeAfterPermission(); updates.appResumed() }
 
     override fun onUpdateRequested() = updates.check(manual = true, offlineMode = vm.state.value.settings.mode == "offline")
     override fun onEngineError(message: String) = vm.onError(message)

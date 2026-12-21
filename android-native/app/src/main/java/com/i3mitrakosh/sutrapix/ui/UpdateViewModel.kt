@@ -107,6 +107,24 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
         _launch.tryEmit(c.apkInstaller.permissionIntent()); _state.value = UpdateState.Idle
     }
 
+    private var leftForInstaller = false
+    /** The app went to the background (installer opened). */
+    fun appPaused() { if (_state.value is UpdateState.Installing) leftForInstaller = true }
+
+    /** A successful update restarts the app, so coming back while still "Installing" means the install did not finish. */
+    fun appResumed() {
+        if (!leftForInstaller) return
+        leftForInstaller = false
+        if (_state.value !is UpdateState.Installing) return
+        val where = savedAt ?: "Downloads/Sutrapix"
+        _state.value = UpdateState.Failed(
+            "The installer closed but the new version was not installed.\n\n" +
+            "1. Open the Files app, go to " + where + " and tap the Sutrapix file.\n" +
+            "2. If it says \"App not installed\" or \"conflicts with an existing package\": uninstall Sutrapix once (Settings > Apps > Sutrapix > Uninstall), then install that file. Your saved photos and PDFs in Downloads are not deleted.\n" +
+            "3. If a \"scan\" or \"Play Protect\" screen appears, choose Install anyway.\n" +
+            "4. Make sure the phone has at least 200 MB free storage.")
+    }
+
     /** Called when the app returns to the front: if the person just allowed installs, carry on without another tap. */
     fun resumeAfterPermission() {
         val info = waitingForPermission ?: return
