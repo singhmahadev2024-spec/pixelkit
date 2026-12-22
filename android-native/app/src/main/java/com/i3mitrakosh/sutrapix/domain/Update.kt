@@ -12,6 +12,8 @@ sealed interface UpdateState {
     data class Downloading(val info: UpdateInfo, val done: Long, val total: Long) : UpdateState
     data class NeedsPermission(val info: UpdateInfo) : UpdateState
     data class Installing(val info: UpdateInfo) : UpdateState
+    /** The installed app was signed with a different key than the update, so Android refuses to update it in place. */
+    data class NeedsReinstall(val info: UpdateInfo, val savedAt: String) : UpdateState
     data object OfflineModeBlocked : UpdateState
     data class Failed(val message: String) : UpdateState
 }

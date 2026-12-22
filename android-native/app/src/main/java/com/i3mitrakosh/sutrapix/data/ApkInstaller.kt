@@ -17,6 +17,24 @@ import kotlin.coroutines.coroutineContext
 /** Downloads a release APK into the app cache and builds the intents that install it. Only GitHub hosts are trusted. */
 class ApkInstaller(private val context: Context) {
 
+    /** True when this app and the downloaded file are signed with different keys (Android then refuses to update). */
+    @Suppress("DEPRECATION")
+    fun signedDifferently(apk: File): Boolean = runCatching {
+        val pm = context.packageManager
+        fun sigs(info: android.content.pm.PackageInfo?): Set<String> {
+            if (info == null) return emptySet()
+            val arr = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners else info.signatures
+            return arr?.map { java.security.MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).joinToString("") { b -> "%02x".format(b) } }?.toSet() ?: emptySet()
+        }
+        val flag = if (Build.VERSION.SDK_INT >= 28) android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES else android.content.pm.PackageManager.GET_SIGNATURES
+        val mine = sigs(pm.getPackageInfo(context.packageName, flag))
+        val theirs = sigs(pm.getPackageArchiveInfo(apk.path, flag))
+        mine.isNotEmpty() && theirs.isNotEmpty() && mine.intersect(theirs).isEmpty()
+    }.getOrDefault(false)
+
+    fun uninstallIntent(): Intent =
+        Intent(Intent.ACTION_DELETE, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
     fun canInstall(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
 
     fun permissionIntent(): Intent =

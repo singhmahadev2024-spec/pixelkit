@@ -31,6 +31,7 @@ fun UpdateDialog(
     onCancel: () -> Unit,
     onPermission: () -> Unit,
     onCheckAnyway: () -> Unit,
+    onUninstall: () -> Unit = {},
 ) {
     when (state) {
         UpdateState.Idle -> Unit
@@ -83,6 +84,13 @@ fun UpdateDialog(
             dismissButton = { TextButton(onClick = onLater) { Text("Not now") } },
             title = { Text("Allow installing updates") },
             text = { Text("Android needs your permission before Sutrapix can install its own updates. Turn on \"Allow from this source\", come back, and tap Update now again.") },
+        )
+        is UpdateState.NeedsReinstall -> AlertDialog(
+            onDismissRequest = onLater,
+            confirmButton = { TextButton(onClick = onUninstall) { Text("Uninstall now") } },
+            dismissButton = { TextButton(onClick = onLater) { Text("Later") } },
+            title = { Text("One-time reinstall needed") },
+            text = { Text("This phone has an older Sutrapix that was signed with a different key, so Android cannot update it in place.\n\n1. Tap Uninstall now and confirm. Your saved photos and PDFs in Downloads stay.\n2. Open the Files app, go to " + state.savedAt + " and tap the new Sutrapix file to install it.\n\nFuture updates will then install normally.") },
         )
         UpdateState.OfflineModeBlocked -> AlertDialog(
             onDismissRequest = onLater,

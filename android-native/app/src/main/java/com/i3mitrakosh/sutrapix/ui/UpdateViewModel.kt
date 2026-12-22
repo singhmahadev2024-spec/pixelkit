@@ -89,6 +89,7 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
                 val apk = c.apkInstaller.download(info.apkUrl) { d, t -> _state.value = UpdateState.Downloading(info, d, if (t > 0) t else info.sizeBytes) }
                 lastApk = apk; lastInfo = info; fallbackTried = false
                 savedAt = c.apkInstaller.saveToDownloads(apk, "Sutrapix-" + info.version + ".apk")
+                if (c.apkInstaller.signedDifferently(apk)) { _state.value = UpdateState.NeedsReinstall(info, savedAt ?: "Downloads/Sutrapix"); return@launch }
                 _state.value = UpdateState.Installing(info)
                 if (c.apkInstaller.preferSystemScreen()) { fallbackTried = true; _launch.tryEmit(c.apkInstaller.installPackageIntent(apk)) }
                 else try { c.apkInstaller.installSession(apk) } catch (e: Exception) { fallbackTried = true; _launch.tryEmit(c.apkInstaller.installPackageIntent(apk)) }
@@ -130,6 +131,8 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
         val info = waitingForPermission ?: return
         if (c.apkInstaller.canInstall()) { waitingForPermission = null; install(info) }
     }
+
+    fun uninstallNow() { _state.value = UpdateState.Idle; _launch.tryEmit(c.apkInstaller.uninstallIntent()) }
 
     fun cancel() { job?.cancel(); dismiss() }
 

@@ -239,6 +239,7 @@ fun AppScreen(vm: MainViewModel, updates: UpdateViewModel, engine: Engine, onRet
         onCancel = updates::cancel,
         onPermission = updates::openPermissionScreen,
         onCheckAnyway = { updates.check(manual = true, offlineMode = true, force = true) },
+        onUninstall = updates::uninstallNow,
     )
     if (state.showAbout) AboutDialog(onDismiss = { vm.showAbout(false) })
 }
