@@ -285,7 +285,7 @@ add({
 add({
   id: 'p-jpg', group: 'Convert from PDF', name: 'PDF to JPG / PNG', desc: 'Save pages as images (select several files or pages, then download all as ZIP).',
   fields: [{ k: 'dpi', label: 'Resolution', type: 'select', def: '200', options: [['72', '72 DPI (small)'], ['110', '110 DPI'], ['150', '150 DPI'], ['200', '200 DPI'], ['300', '300 DPI (print)']] },
-    { k: 'fmt', label: 'Format', type: 'select', def: 'jpg', options: [['jpg', 'JPG'], ['png', 'PNG']] }, F.q, pagesField()],
+    { k: 'fmt', label: 'Format', type: 'select', def: 'jpg', options: [['jpg', 'JPG'], ['png', 'PNG'], ['webp', 'WebP (smaller)']] }, F.q, pagesField()],
   async run(files, o, prog) {
     return each(files, prog, async f => {
       const doc = await openJs(f), idx = parseRanges(o.pages, doc.numPages), res = [];
