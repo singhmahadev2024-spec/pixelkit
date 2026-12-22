@@ -318,6 +318,53 @@ const TOOLS = [
     }
   },
   {
+    id: 'watermark', group: 'Edit', name: 'Watermark', desc: 'Stamp your name or logo text on every photo, in a corner or repeated across the picture.',
+    fields: [{ k: 'txt', label: 'Watermark text', type: 'text', def: '© Your name' },
+      { k: 'pos', label: 'Position', type: 'select', def: 'br', options: [['br', 'Bottom right'], ['bl', 'Bottom left'], ['tr', 'Top right'], ['tl', 'Top left'], ['c', 'Centre'], ['tile', 'Repeat across picture']] },
+      { k: 'size', label: 'Size (% of width)', type: 'range', min: 3, max: 40, def: 8 },
+      { k: 'op', label: 'Opacity (%)', type: 'range', min: 10, max: 100, def: 55 },
+      { k: 'col', label: 'Colour', type: 'select', def: 'w', options: [['w', 'White'], ['k', 'Black']] }, ...outFields('auto')],
+    async one(c, o) {
+      const out = mk(c.width, c.height), x = out.getContext('2d'); x.drawImage(c, 0, 0);
+      const fs = Math.max(10, Math.round(c.width * (+o.size || 8) / 100)), t = String(o.txt || '').trim(); if (!t) return out;
+      x.font = '700 ' + fs + 'px sans-serif'; x.globalAlpha = (+o.op || 55) / 100; x.textBaseline = 'middle';
+      const light = o.col !== 'k', paint = (px, py) => { x.lineWidth = Math.max(1, fs / 14); x.strokeStyle = light ? 'rgba(0,0,0,.45)' : 'rgba(255,255,255,.45)'; x.strokeText(t, px, py); x.fillStyle = light ? '#fff' : '#000'; x.fillText(t, px, py); };
+      const tw = x.measureText(t).width, m = fs * .6;
+      if (o.pos === 'tile') { x.save(); x.translate(c.width / 2, c.height / 2); x.rotate(-Math.PI / 6); x.textAlign = 'center'; const d = Math.hypot(c.width, c.height); for (let yy = -d / 2; yy < d / 2; yy += fs * 3.2) for (let xx = -d / 2; xx < d / 2; xx += tw + fs * 2.5) { x.textAlign = 'left'; paint(xx, yy); } x.restore(); }
+      else { x.textAlign = 'left'; const px = o.pos.includes('l') ? m : o.pos === 'c' ? (c.width - tw) / 2 : c.width - tw - m, py = o.pos.includes('t') ? fs / 2 + m : o.pos === 'c' ? c.height / 2 : c.height - fs / 2 - m; paint(px, py); }
+      x.globalAlpha = 1; return out;
+    }
+  },
+  {
+    id: 'privacy', group: 'Edit', name: 'Blur / pixelate (hide details)', desc: 'Hide faces, numbers or addresses: blur or pixelate a chosen area of every photo.',
+    fields: [{ k: 'mode', label: 'Style', type: 'select', def: 'pix', options: [['pix', 'Pixelate'], ['blur', 'Blur']] },
+      { k: 'x', label: 'Area left (%)', type: 'range', min: 0, max: 100, def: 25 }, { k: 'y', label: 'Area top (%)', type: 'range', min: 0, max: 100, def: 25 },
+      { k: 'w', label: 'Area width (%)', type: 'range', min: 5, max: 100, def: 50 }, { k: 'h', label: 'Area height (%)', type: 'range', min: 5, max: 100, def: 30 },
+      { k: 'str', label: 'Strength', type: 'range', min: 1, max: 10, def: 6 }, ...outFields('auto')],
+    async one(c, o) {
+      const out = mk(c.width, c.height), x = out.getContext('2d'); x.drawImage(c, 0, 0);
+      const rx = Math.round(c.width * o.x / 100), ry = Math.round(c.height * o.y / 100), rw = Math.min(c.width - rx, Math.round(c.width * o.w / 100)), rh = Math.min(c.height - ry, Math.round(c.height * o.h / 100));
+      if (rw < 2 || rh < 2) return out;
+      const st = +o.str || 6, part = mk(rw, rh); part.getContext('2d').drawImage(c, rx, ry, rw, rh, 0, 0, rw, rh);
+      x.save(); x.beginPath(); x.rect(rx, ry, rw, rh); x.clip();
+      if (o.mode === 'blur') { x.filter = 'blur(' + Math.max(2, Math.max(rw, rh) * st / 120) + 'px)'; x.drawImage(part, rx, ry); x.filter = 'none'; }
+      else { const f = Math.max(2, Math.round(Math.max(rw, rh) * st / 200)), sm = mk(Math.max(1, Math.round(rw / f)), Math.max(1, Math.round(rh / f))); sm.getContext('2d').drawImage(part, 0, 0, sm.width, sm.height); x.imageSmoothingEnabled = false; x.drawImage(sm, 0, 0, sm.width, sm.height, rx, ry, rw, rh); }
+      x.restore(); return out;
+    }
+  },
+  {
+    id: 'effects', group: 'Edit', name: 'Photo effects', desc: 'Apply a look to many photos at once: black & white, sepia, vivid, vintage and more.',
+    fields: [{ k: 'fx', label: 'Effect', type: 'select', def: 'bw', options: [['bw', 'Black & white'], ['sepia', 'Sepia'], ['vivid', 'Vivid'], ['fade', 'Faded'], ['cool', 'Cool'], ['warm', 'Warm'], ['drama', 'Dramatic'], ['sharp', 'Sharpen']] },
+      { k: 'amt', label: 'Strength (%)', type: 'range', min: 10, max: 100, def: 100 }, ...outFields('auto')],
+    async one(c, o) {
+      const FX = { bw: 'grayscale(1) contrast(1.1)', sepia: 'sepia(.85)', vivid: 'saturate(1.5) contrast(1.08)', fade: 'contrast(.85) brightness(1.12) saturate(.85)', cool: 'hue-rotate(-12deg) saturate(1.15) brightness(1.03)', warm: 'sepia(.3) saturate(1.3) hue-rotate(-8deg)', drama: 'contrast(1.35) saturate(1.15) brightness(.92)', sharp: 'contrast(1.05)' };
+      const out = mk(c.width, c.height), x = out.getContext('2d'); x.drawImage(c, 0, 0);
+      x.globalAlpha = (+o.amt || 100) / 100; x.filter = FX[o.fx] || ''; x.drawImage(c, 0, 0); x.filter = 'none'; x.globalAlpha = 1;
+      if (o.fx === 'sharp') { const w = out.width, h = out.height, im = x.getImageData(0, 0, w, h), s = im.data, d = new Uint8ClampedArray(s), r = w * 4, a = .35 + (+o.amt || 100) / 100 * .5; for (let y = 1; y < h - 1; y++) { let p = y * r + 4; for (let i = 1; i < w - 1; i++, p += 4) for (let k = 0; k < 3; k++) { const q = p + k; d[q] = s[q] + a * (4 * s[q] - s[q - 4] - s[q + 4] - s[q - r] - s[q + r]); } } im.data.set(d); x.putImageData(im, 0, 0); }
+      return out;
+    }
+  },
+  {
     id: 'convert', group: 'Convert', name: 'Convert / Strip metadata', desc: 'JPG, PNG, WebP (also HEIC/AVIF where your device can open them). Re-encoding removes EXIF/GPS.',
     fields: outFields('jpg'),
     async one(c) { return c; }
