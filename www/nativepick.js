@@ -34,6 +34,17 @@
     } catch (e) { say(String(e && e.message || e)); }
   };
 
+  /* files sent to the app from another app (Share / Open with) */
+  window.PKShared = (list) => {
+    waiting.sh = { done: files => {
+      if (!files || !files.length) return;
+      const pdf = files.every(f => /pdf/i.test(f.type) || /\.pdf$/i.test(f.name));
+      try { if (window.pkGo) pkGo(pdf ? 'pdf' : 'img'); } catch (e) {}
+      setTimeout(() => { try { if (typeof addFiles === 'function') addFiles(files); } catch (e) { say(String(e && e.message || e)); } }, 250);
+    } };
+    window.PKPicked('sh', list, null);
+  };
+
   function open(input) {
     const id = 'p' + Date.now().toString(36) + (++seq);
     waiting[id] = { input };

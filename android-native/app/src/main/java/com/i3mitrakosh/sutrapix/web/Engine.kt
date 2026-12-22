@@ -110,6 +110,25 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
             }.start()
         }
 
+    /** Files shared to the app from another app: copy them into the private cache, then hand them to the page. */
+    fun receive(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        Thread {
+            val arr = org.json.JSONArray()
+            for ((i, u) in uris.withIndex()) runCatching {
+                var name = "shared_$i"
+                activity.contentResolver.query(u, null, null, null, null)?.use { c ->
+                    if (c.moveToFirst()) { val n = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME); if (n >= 0) c.getString(n)?.let { name = it } }
+                }
+                val safe = name.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80)
+                val f = java.io.File(pickedDir, "${System.currentTimeMillis()}_s${i}_$safe")
+                activity.contentResolver.openInputStream(u)!!.use { inp -> f.outputStream().use { o -> inp.copyTo(o) } }
+                arr.put(org.json.JSONObject().put("file", f.name).put("name", name).put("type", activity.contentResolver.getType(u) ?: "").put("size", f.length()))
+            }
+            if (arr.length() > 0) js("(function t(n){if(window.PKShared){PKShared(" + arr.toString() + ")}else if(n<80){setTimeout(function(){t(n+1)},150)}})(0)")
+        }.start()
+    }
+
     private var shotId: String? = null
     private var shotFile: java.io.File? = null
     private val shot: ActivityResultLauncher<Uri> =
@@ -216,6 +235,15 @@ class Engine(private val activity: ComponentActivity, private val host: EngineHo
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (request.url.host == DOMAIN) return false
                 runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, request.url)) }
+                return true
+            }
+
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                // the page ran out of memory (usually a very large file): restart cleanly instead of freezing or closing
+                activity.runOnUiThread {
+                    android.widget.Toast.makeText(activity, "Sutrapix restarted: that file was too big for this phone's memory. Try a smaller file or fewer at once.", android.widget.Toast.LENGTH_LONG).show()
+                    activity.recreate()
+                }
                 return true
             }
 

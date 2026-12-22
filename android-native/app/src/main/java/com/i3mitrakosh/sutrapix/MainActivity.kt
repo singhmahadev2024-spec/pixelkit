@@ -45,6 +45,16 @@ class MainActivity : ComponentActivity(), EngineHost {
     }
 
     private fun handleLink(i: Intent?) {
+        if (i?.action == Intent.ACTION_SEND || i?.action == Intent.ACTION_SEND_MULTIPLE || (i?.action == Intent.ACTION_VIEW && i.data?.scheme.let { it == "content" || it == "file" })) {
+            val uris = ArrayList<android.net.Uri>()
+            @Suppress("DEPRECATION")
+            when (i.action) {
+                Intent.ACTION_SEND -> (i.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM))?.let { uris.add(it) }
+                Intent.ACTION_SEND_MULTIPLE -> i.getParcelableArrayListExtra<android.net.Uri>(Intent.EXTRA_STREAM)?.let { uris.addAll(it) }
+                else -> i.data?.let { uris.add(it) }
+            }
+            engine.receive(uris); return
+        }
         val u = i?.data ?: return
         if (u.scheme == "sutrapix" && u.host == "auth") u.getQueryParameter("code")?.let { engine.authCode(it) }
     }
